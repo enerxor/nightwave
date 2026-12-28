@@ -2,7 +2,7 @@
 const $ = s => document.querySelector(s);
 // Android app: Samsung uštedom/"Ukloni animacije" javlja reduced-motion, a vlasnik animacije želi; na desktopu poštuj postavku.
 const noMotion = () => !window.NWAndroid && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const SP = 'https://api.spotify.com/v1', DK = 'https://nightwave-dk.netlify.app'; // dk-proxy/ prosljeđuje na distro.kids
+const SP = 'https://api.spotify.com/v1', DK = 'https://nightwave-dk.netlify.app'; // server.py prosljeđuje na distro.kids
 const REDIRECT = location.origin + location.pathname;
 const SCOPES = 'streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state user-library-read user-library-modify user-read-recently-played user-top-read user-follow-read user-follow-modify playlist-read-private playlist-read-collaborative playlist-modify-private playlist-modify-public';
 const cfg = JSON.parse(localStorage.nw_cfg || '{}');           // {clientId, dkKey}
@@ -20,7 +20,7 @@ const LK = { sock: false, ok: false, rem: false, own: false, said: false, peer: 
 
 // Jezik: engleski je zadani, hrvatski je prijevod (ključ = engleski tekst).
 const L = localStorage.nw_lang || 'en';
-const HR = {"Search": "Pretraga", "Liked songs": "Lajkane pjesme", "Recently played": "Nedavno slušano", "Queue": "Red čekanja", "Playlists": "Playliste", "New playlist": "Nova playlista", "Settings": "Postavke", "Your music,": "Tvoja glazba,", "without the noise.": "bez buke.", "Log in with Spotify. Add your DistroKids key in Settings.": "Prijavi se sa Spotifyjem. DistroKids ključ dodaj u Postavke.", "Log in with Spotify": "Prijavi se sa Spotifyjem", "Song, artist, link…": "Pjesma, izvođač, link…", "Nothing playing": "Ništa ne svira", "Like": "Lajkaj", "Unlike": "Makni lajk", "Previous": "Prethodna", "Play/Pause": "Play/Pauza", "Next": "Sljedeća", "Position": "Pozicija", "Volume": "Glasnoća", "Language": "Jezik", "Redirect URI for the Spotify Developer Dashboard:": "Redirect URI za Spotify Developer Dashboard:", "DistroKids API key (optional)": "DistroKids API ključ (neobavezno)", "Test key": "Testiraj ključ", "Theme": "Tema", "Last played": "Zadnje slušano", "Up next": "Sljedeća", "Songs": "Pjesme", "Artists": "Izvođači", "Play something first": "Prvo pusti pjesmu", "Your own color": "Tvoja boja", "Pick one color and the app makes the other three (golden ratio).": "Izaberi jednu boju, a app napravi ostale tri (zlatni rez).", "Accent 1": "Akcent 1", "Accent 2": "Akcent 2", "Background": "Pozadina", "Default": "Zadano", "Log out": "Odjava", "Save": "Spremi", "Close": "Zatvori", "Cancel": "Odustani", "More": "Više", "Enter your Spotify Client ID first.": "Prvo upiši Spotify Client ID.", "Login failed": "Prijava nije uspjela", "Not logged in": "Nisi prijavljen", "Spotify does not allow this account in the app (Client ID {0}…). The email of the account you logged in with must be in User Management. Settings → Log out, then log in with the right account.": "Spotify ne pušta ovaj račun u app (Client ID {0}…). Email računa s kojim si prijavljen mora biti u User Management. Postavke → Odjava pa se prijavi pravim računom.", "No DistroKids key": "Nema DistroKids ključa", "Start the player with Nightwave.exe or start.bat (needed for DistroKids)": "Pokreni player preko Nightwave.exe ili start.bat (treba za DistroKids)", "Spotify Premium is required.": "Potreban je Spotify Premium.", "Player is still connecting, try again in a second.": "Player se još spaja, probaj za sekundu.", "Nothing here.": "Ništa ovdje.", "Loading…": "Učitavam…", "Spotify doesn't let apps read songs from playlists you don't own. Save it as your own playlist and try again.": "Spotify ne da čitati pjesme iz playlista koje nisu tvoje. Spremi je kao svoju playlistu pa probaj.", "Added to liked ♥": "Dodano u lajkane ♥", "Removed from liked": "Maknuto iz lajkanih", "My playlist": "Moja playlista", "Created playlist \"{0}\"": "Napravljena playlista \"{0}\"", "Added to {0}": "Dodano u {0}", "playlist": "playlistu", "Removed from playlist": "Maknuto iz playliste", "Rename playlist": "Preimenuj playlistu", "Delete \"{0}\" from your library?": "Izbrisati \"{0}\" iz tvoje biblioteke?", "Playlist deleted": "Playlista izbrisana", "Play": "Pusti", "Add to queue": "Dodaj u red čekanja", "Added to queue": "Dodano u red", "Add to playlist": "Dodaj u playlistu", "Remove from this playlist": "Makni iz ove playliste", "Copy link": "Kopiraj link", "Link copied": "Link kopiran", "Total {0} · average {1}/day": "Ukupno {0} · prosjek {1}/dan", "Released": "Izdano", "Tracks on album": "Pjesama na albumu", "P line": "P linija", "C line": "C linija", "yes": "da", "no": "ne", "Duration": "Trajanje", "Add a DistroKids key in Settings for distributor, credits and streams.": "Dodaj DistroKids ključ u Postavke za distributera, kredite i streamove.", "No data.": "Nema podataka.", "Distributor": "Distributer", "Credits": "Krediti", "Streams, last 28 days": "Streamovi, zadnjih 28 dana", "Saved ✓": "Spremljeno ✓", "Saved ✓ DistroKids key works": "Spremljeno ✓ DistroKids ključ radi", "Saved, but DistroKids: ": "Spremljeno, ali DistroKids: ", "Checking…": "Provjeravam…", "Key works ✓": "Ključ radi ✓", "Doesn't work: ": "Ne radi: ", "Rename": "Preimenuj", "Delete": "Izbriši", "Remove from library": "Makni iz biblioteke", "Album": "Album", "{0} songs": "{0} pjesama", "Playlist": "Playlista", "Artists": "Izvođači", "Artist": "Izvođač", "Albums": "Albumi", "Songs": "Pjesme", "Search for songs, artists and albums, or paste a Spotify link.": "Traži pjesme, izvođače i albume ili zalijepi Spotify link.", "Good morning": "Dobro jutro", "Good afternoon": "Dobar dan", "Good evening": "Dobra večer", "Jump back in": "Nastavi slušati", "Your top songs": "Tvoje top pjesme", "Your top artists": "Tvoji top izvođači", "Your playlists": "Tvoje playliste", "Home": "Početna", "Filter": "Filtriraj", "Sort": "Sortiraj", "Custom order": "Zadani redoslijed", "Title": "Naslov", "Date added": "Datum dodavanja", "Following": "Pratiš", "Follow": "Prati", "Unfollowed": "Više ne pratiš", "Popular": "Popularno", "Single": "Singl", "Go to {0}": "Idi na {0}", "Go to album": "Idi na album", "No lyrics found for this song.": "Za ovu pjesmu nema teksta.", "Mini player needs a newer Chrome or Edge.": "Mini player treba noviji Chrome ili Edge.", "Now playing": "Sada svira", "Lyrics": "Tekst", "Mini player": "Mini player", "Optional": "Neobavezno", "today's limit is used up, back tomorrow": "današnji limit je potrošen, sutra opet radi", "AI today: {0} of {1} ¢": "AI danas: {0} od {1} ¢", "today's DistroKids lookups are used up": "današnji DistroKids upiti su potrošeni", "Unknown": "Nepoznat", "Copy": "Kopiraj", "Copied ✓": "Kopirano ✓", "Uploaded": "Uploadano", "Streams": "Streamovi", "Not on Spotify anymore": "Više nije na Spotifyju", "in 28 days": "u 28 dana", "a day": "dnevno", "Available": "Dostupno", "Worldwide": "Svugdje", "{0} total · {1} in 28 days · average {2}/day": "Ukupno {0} · {1} u 28 dana · prosjek {2} dnevno", "{0} of {1} lookups left today": "Danas još {0} od {1} upita", "no answer right now, try again later": "trenutačno nema odgovora, probaj kasnije", "AI is analyzing the song…": "AI analizira pjesmu…", "Analyzing lyrics": "Analiziram tekst", "AI key (optional)": "AI ključ (neobavezno)", "AI reads the lyrics and makes the cards on the lyrics screen. A key is built in, so leave this empty. Paste your own DeepSeek or Anthropic (sk-ant…) key only to replace it.": "AI čita tekst i radi kartice na ekranu s tekstom. Ključ je već ugrađen, pa ovo ostavi prazno. Svoj DeepSeek ili Anthropic (sk-ant…) ključ zalijepi samo ako ga želiš zamijeniti.", "Start the player with Nightwave.exe": "Pokreni player preko Nightwave.exe", "Shows \"Listening to …\" on your Discord profile. Create an app called Nightwave at discord.com/developers/applications and paste its Application ID.": "Prikazuje \"Listening to …\" na tvom Discord profilu. Napravi app imena Nightwave na discord.com/developers/applications i zalijepi njegov Application ID.", "Shortcuts: Space play/pause · ←/→ seek 10 s · Shift+←/→ previous/next · ↑/↓ volume · L like · S shuffle · R repeat · / search · N now playing · M mini player": "Prečaci: razmak play/pauza · ←/→ premotaj 10 s · Shift+←/→ prethodna/sljedeća · ↑/↓ glasnoća · L lajk · S shuffle · R repeat · / pretraga · N sada svira · M mini player"};
+const HR = {"Playback": "Reprodukcija", "Off": "Isključeno", "Crossfade": "Crossfade", "The song fades out and the next one fades in.": "Pjesma se na kraju stiša, a iduća se pojača.", "Search": "Pretraga", "Liked songs": "Lajkane pjesme", "Recently played": "Nedavno slušano", "Queue": "Red čekanja", "Playlists": "Playliste", "New playlist": "Nova playlista", "Settings": "Postavke", "Your music,": "Tvoja glazba,", "without the noise.": "bez buke.", "Log in with Spotify. Add your DistroKids key in Settings.": "Prijavi se sa Spotifyjem. DistroKids ključ dodaj u Postavke.", "Log in with Spotify": "Prijavi se sa Spotifyjem", "Song, artist, link…": "Pjesma, izvođač, link…", "Nothing playing": "Ništa ne svira", "Like": "Lajkaj", "Unlike": "Makni lajk", "Previous": "Prethodna", "Play/Pause": "Play/Pauza", "Next": "Sljedeća", "Position": "Pozicija", "Volume": "Glasnoća", "Language": "Jezik", "Redirect URI for the Spotify Developer Dashboard:": "Redirect URI za Spotify Developer Dashboard:", "DistroKids API key (optional)": "DistroKids API ključ (neobavezno)", "Test key": "Testiraj ključ", "Theme": "Tema", "Last played": "Zadnje slušano", "Up next": "Sljedeća", "Songs": "Pjesme", "Artists": "Izvođači", "Play something first": "Prvo pusti pjesmu", "Your own color": "Tvoja boja", "Pick one color and the app makes the other three (golden ratio).": "Izaberi jednu boju, a app napravi ostale tri (zlatni rez).", "Accent 1": "Akcent 1", "Accent 2": "Akcent 2", "Background": "Pozadina", "Default": "Zadano", "Log out": "Odjava", "Save": "Spremi", "Close": "Zatvori", "Cancel": "Odustani", "More": "Više", "Enter your Spotify Client ID first.": "Prvo upiši Spotify Client ID.", "Login failed": "Prijava nije uspjela", "Not logged in": "Nisi prijavljen", "Spotify does not allow this account in the app (Client ID {0}…). The email of the account you logged in with must be in User Management. Settings → Log out, then log in with the right account.": "Spotify ne pušta ovaj račun u app (Client ID {0}…). Email računa s kojim si prijavljen mora biti u User Management. Postavke → Odjava pa se prijavi pravim računom.", "No DistroKids key": "Nema DistroKids ključa", "Start the player with Nightwave.exe or start.bat (needed for DistroKids)": "Pokreni player preko Nightwave.exe ili start.bat (treba za DistroKids)", "Spotify Premium is required.": "Potreban je Spotify Premium.", "Player is still connecting, try again in a second.": "Player se još spaja, probaj za sekundu.", "Nothing here.": "Ništa ovdje.", "Loading…": "Učitavam…", "Spotify doesn't let apps read songs from playlists you don't own. Save it as your own playlist and try again.": "Spotify ne da čitati pjesme iz playlista koje nisu tvoje. Spremi je kao svoju playlistu pa probaj.", "Added to liked ♥": "Dodano u lajkane ♥", "Removed from liked": "Maknuto iz lajkanih", "My playlist": "Moja playlista", "Created playlist \"{0}\"": "Napravljena playlista \"{0}\"", "Added to {0}": "Dodano u {0}", "playlist": "playlistu", "Removed from playlist": "Maknuto iz playliste", "Rename playlist": "Preimenuj playlistu", "Delete \"{0}\" from your library?": "Izbrisati \"{0}\" iz tvoje biblioteke?", "Playlist deleted": "Playlista izbrisana", "Play": "Pusti", "Add to queue": "Dodaj u red čekanja", "Added to queue": "Dodano u red", "Add to playlist": "Dodaj u playlistu", "Remove from this playlist": "Makni iz ove playliste", "Copy link": "Kopiraj link", "Link copied": "Link kopiran", "Total {0} · average {1}/day": "Ukupno {0} · prosjek {1}/dan", "Released": "Izdano", "Tracks on album": "Pjesama na albumu", "P line": "P linija", "C line": "C linija", "yes": "da", "no": "ne", "Duration": "Trajanje", "Add a DistroKids key in Settings for distributor, credits and streams.": "Dodaj DistroKids ključ u Postavke za distributera, kredite i streamove.", "No data.": "Nema podataka.", "Distributor": "Distributer", "Credits": "Krediti", "Streams, last 28 days": "Streamovi, zadnjih 28 dana", "Saved ✓": "Spremljeno ✓", "Saved ✓ DistroKids key works": "Spremljeno ✓ DistroKids ključ radi", "Saved, but DistroKids: ": "Spremljeno, ali DistroKids: ", "Checking…": "Provjeravam…", "Key works ✓": "Ključ radi ✓", "Doesn't work: ": "Ne radi: ", "Rename": "Preimenuj", "Delete": "Izbriši", "Remove from library": "Makni iz biblioteke", "Album": "Album", "{0} songs": "{0} pjesama", "Playlist": "Playlista", "Artists": "Izvođači", "Artist": "Izvođač", "Albums": "Albumi", "Songs": "Pjesme", "Search for songs, artists and albums, or paste a Spotify link.": "Traži pjesme, izvođače i albume ili zalijepi Spotify link.", "Good morning": "Dobro jutro", "Good afternoon": "Dobar dan", "Good evening": "Dobra večer", "Jump back in": "Nastavi slušati", "Your top songs": "Tvoje top pjesme", "Your top artists": "Tvoji top izvođači", "Your playlists": "Tvoje playliste", "Home": "Početna", "Filter": "Filtriraj", "Sort": "Sortiraj", "Custom order": "Zadani redoslijed", "Title": "Naslov", "Date added": "Datum dodavanja", "Following": "Pratiš", "Follow": "Prati", "Unfollowed": "Više ne pratiš", "Popular": "Popularno", "Single": "Singl", "Go to {0}": "Idi na {0}", "Go to album": "Idi na album", "No lyrics found for this song.": "Za ovu pjesmu nema teksta.", "Mini player needs a newer Chrome or Edge.": "Mini player treba noviji Chrome ili Edge.", "Now playing": "Sada svira", "Lyrics": "Tekst", "Mini player": "Mini player", "Optional": "Neobavezno", "today's limit is used up, back tomorrow": "današnji limit je potrošen, sutra opet radi", "AI today: {0} of {1} ¢": "AI danas: {0} od {1} ¢", "today's DistroKids lookups are used up": "današnji DistroKids upiti su potrošeni", "Unknown": "Nepoznat", "Copy": "Kopiraj", "Copied ✓": "Kopirano ✓", "Uploaded": "Uploadano", "Streams": "Streamovi", "Not on Spotify anymore": "Više nije na Spotifyju", "in 28 days": "u 28 dana", "a day": "dnevno", "Available": "Dostupno", "Worldwide": "Svugdje", "{0} total · {1} in 28 days · average {2}/day": "Ukupno {0} · {1} u 28 dana · prosjek {2} dnevno", "{0} of {1} lookups left today": "Danas još {0} od {1} upita", "no answer right now, try again later": "trenutačno nema odgovora, probaj kasnije", "AI is analyzing the song…": "AI analizira pjesmu…", "Analyzing lyrics": "Analiziram tekst", "AI key (optional)": "AI ključ (neobavezno)", "AI reads the lyrics and makes the cards on the lyrics screen. A key is built in, so leave this empty. Paste your own DeepSeek or Anthropic (sk-ant…) key only to replace it.": "AI čita tekst i radi kartice na ekranu s tekstom. Ključ je već ugrađen, pa ovo ostavi prazno. Svoj DeepSeek ili Anthropic (sk-ant…) ključ zalijepi samo ako ga želiš zamijeniti.", "Start the player with Nightwave.exe": "Pokreni player preko Nightwave.exe", "Shows \"Listening to …\" on your Discord profile. Create an app called Nightwave at discord.com/developers/applications and paste its Application ID.": "Prikazuje \"Listening to …\" na tvom Discord profilu. Napravi app imena Nightwave na discord.com/developers/applications i zalijepi njegov Application ID.", "Shortcuts: Space play/pause · ←/→ seek 10 s · Shift+←/→ previous/next · ↑/↓ volume · L like · S shuffle · R repeat · / search · N now playing · M mini player": "Prečaci: razmak play/pauza · ←/→ premotaj 10 s · Shift+←/→ prethodna/sljedeća · ↑/↓ glasnoća · L lajk · S shuffle · R repeat · / pretraga · N sada svira · M mini player"};
 const T = (s, ...a) => (L === 'hr' ? HR[s] ?? s : s).replace(/\{(\d)\}/g, (_, i) => a[i]);
 Object.assign(HR, { 'Import SoundCloud playlist': 'Uvezi SoundCloud playlistu', 'SoundCloud playlist or likes link': 'Link SoundCloud playliste ili lajkova' });
 Object.assign(HR, { 'Starting Spotify…': 'Palim Spotify…', 'Open the Spotify app on this phone, log in with the same account, then try again.': 'Otvori Spotify app na ovom mobitelu, prijavi se istim računom pa probaj opet.', 'Menu': 'Izbornik', 'Liked': 'Lajkano' });
@@ -113,18 +113,39 @@ const licensor = id => dkGet('/api/track/licensor-metadata', id, 30).then(j => {
   document.querySelectorAll(`.tr[data-id="${id}"] .dc`).forEach(e => e.innerHTML = distChip(id)); if (curId === id && !SCP.on) nowDist(id); return j; });
 
 // ---------- Web Playback SDK ----------
+// Mobitel od 0.24.0 svira sam kao i PC. spApp = zvuk ipak daje Spotify app: kad mobitel ne da zaštićeni zvuk (Widevine) ili kad je tako odabrano u izborniku uređaja.
+let spApp = !!window.NWAndroid, sdkUp = null;
+const drmOk = () => Promise.race([new Promise(f => setTimeout(f, 8000, 'Widevine: timeout')), (async () => {
+  try { await (await navigator.requestMediaKeySystemAccess('com.widevine.alpha', [{ initDataTypes: ['cenc'], audioCapabilities: [{ contentType: 'audio/mp4; codecs="mp4a.40.2"' }] }])).createMediaKeys(); return ''; }
+  catch (e) { return 'Widevine: ' + (e.message || e.name); } })()]);
 function loadSdk() {
-  if (window.NWAndroid) return loadRemote();
+  if (!window.NWAndroid) return startSdk();
+  if (cfg.spApp) return loadRemote();
+  let done, timer; sdkUp = new Promise(f => done = f); // dodir na pjesmu dok se player još spaja čeka ovo (needDev)
+  const fail = why => {
+    if (spApp) return; clearTimeout(timer); spApp = true; localStorage.nw_sdkerr = why;
+    const p = LK.local, t = player === p && state && !state.paused && !SCP.on && state.track_window.current_track; p?.disconnect(); deviceId = null; loadRemote(); done();
+    if (!LK.rem) { state = null; renderNow(); } toast(T('This phone would not let Nightwave play Spotify by itself, so the Spotify app plays it.'), 'err'); if (t) needDev().then(d => d && player.play(t, Q?.ctx));
+  };
+  spApp = false;
+  drmOk().then(why => { if (why) return fail(why); timer = setTimeout(fail, 15000, 'Spotify player: timeout'); startSdk(fail, () => { clearTimeout(timer); delete localStorage.nw_sdkerr; done(); }); });
+}
+function startSdk(fail, up) {
   window.onSpotifyWebPlaybackSDKReady = () => {
-    const p = LK.local = new Spotify.Player({ name: 'Nightwave', getOAuthToken: cb => token().then(cb, e => toast(e.message, 'err')), volume: volGain($('#vol').value) });
-    if (!LK.rem) player = p; p.addListener('ready', ({ device_id }) => { deviceId = device_id; p.setVolume(volGain(localStorage.nw_vol ?? 60)); });
+    if (window.NWAndroid && spApp) return; // stiglo prekasno, već vodimo Spotify app
+    const p = LK.local = new Spotify.Player({ name: window.NWAndroid ? 'Nightwave Mobile' : 'Nightwave', getOAuthToken: cb => token().then(cb, e => toast(e.message, 'err')), volume: volGain($('#vol').value) });
+    if (!LK.rem) player = p; p.addListener('ready', ({ device_id }) => { deviceId = device_id; p.setVolume(volGain(localStorage.nw_vol ?? 60)); up?.(); });
     deskPlayer(p);
+    if (fail) { let ok = false; // zvuk je barem jednom krenuo: kasnija greška je samo ta pjesma, a ne mobitel
+      p.addListener('player_state_changed', s => ok ||= !!s && !s.paused && s.position > 0);
+      p.addListener('initialization_error', e => fail(e.message)); p.addListener('playback_error', e => ok || fail(e.message));
+      document.addEventListener('pointerup', () => p.activateElement?.(), { once: true }); }
     for (const ev of ['initialization_error', 'authentication_error', 'account_error', 'playback_error'])
-      p.addListener(ev, ({ message }) => toast(ev === 'account_error' ? T('Spotify Premium is required.') : message));
-    p.addListener('autoplay_failed', () => { const t = 'The browser on your PC blocked the sound. Click once in Nightwave on the PC.'; toast(T(t), 'err'); if (LK.ok) linkSend('say', { t }); });
+      if (!fail || !/^(init|play)/.test(ev)) p.addListener(ev, ({ message }) => toast(ev === 'account_error' ? T('Spotify Premium is required.') : message));
+    p.addListener('autoplay_failed', () => { if (window.NWAndroid) return toast(T('Tap Play once more.'), 'err'); const t = 'The browser on your PC blocked the sound. Click once in Nightwave on the PC.'; toast(T(t), 'err'); if (LK.ok) linkSend('say', { t }); });
     p.connect();
   };
-  const s = document.createElement('script'); s.src = 'https://sdk.scdn.co/spotify-player.js'; document.head.append(s);
+  const s = document.createElement('script'); s.src = 'https://sdk.scdn.co/spotify-player.js'; if (fail) s.onerror = () => fail('Spotify player: no internet'); document.head.append(s);
 }
 // PC: Next/Prev kao na mobitelu (0.19.0). SDK javi novo stanje tek kad pjesma krene, pa ekran odmah pokaže traženu pjesmu (want),
 // a dojave za druge pjesme se preskaču dok se SDK ne smiri. Tada check() uzme pravo stanje, da ekran i zvuk uvijek kažu isto.
@@ -146,7 +167,7 @@ function deskPlayer(p) {
   // iduća s liste; pjesma koje na listi nema je iz Spotifyjevog reda (dodana npr. s mobitela) i ide prva
   const listNext = (c, s1) => onList(c) && (!s1 || qIdx(s1) >= 0) ? qNext(c) : [];
   const aim = (t, nx, c, pos = 0) => { want = { t, until: Date.now() + 8000, first: qIdx(t) > 0 && Q.items[Q.ctx ? 0 : Math.max(0, qIdx(t) - 30)] };
-    apply({ shuffle: false, repeat_mode: 0, ...state, context: { uri: c || '' }, paused: false, position: pos, duration: t.duration_ms, track_window: { current_track: t, next_tracks: nx } }); };
+    apply({ shuffle: false, repeat_mode: 0, ...state, guess: true, context: { uri: c || '' }, paused: false, position: pos, duration: t.duration_ms, track_window: { current_track: t, next_tracks: nx } }); };
   const settle = (w, ms) => { w.until = Date.now() + ms; setTimeout(async () => {
     if (want !== w) return; const s = await p.getCurrentState().catch(() => null); if (want !== w) return; want = null; const c = s?.track_window?.current_track; if (!c) return;
     if (w.t && w.first && sameT(c, w.first) && !sameT(c, w.t)) { setDead(w.t.id, true); deadToast(); const d = qNext(w.t)[0]; if (d) return go(d); } // lista krenula od prve: tražena se ne može pustiti
@@ -187,7 +208,7 @@ function deskPlayer(p) {
   setInterval(() => { const c = player === p && cur(); if (c && !want && !SCP.on && !takeover() && !MIX.active && !state.paused && !state.repeat_mode && !state.track_window.next_tracks?.length && curPos() > state.duration - 700 && onList(c) && qNext(c)[0]) p.nextTrack(); }, 300);
 }
 // ---------- Android: Spotify Connect ----------
-// Web Playback SDK ne radi u mobilnom WebViewu, pa na mobitelu svira Spotify app (Premium), a Nightwave ga vodi preko Web API-ja.
+// Kad je spApp, na mobitelu svira Spotify app (Premium), a Nightwave ga vodi preko Web API-ja.
 // player glumi SDK (isti API i isti oblik stanja), pa ostatak appa ne zna razliku.
 // Q = lista iz koje svira trenutna pjesma. Spotify je nakon mirovanja zaboravi, a pjesma puštena sama (uris: [jedna])
 // nema ni prethodnu ni sljedeću pa se vrti u krug. Zato listu pamtimo mi, i svako puštanje ide s njom.
@@ -247,7 +268,7 @@ async function playIn(t, c, pos = 0) {
 }
 
 function loadRemote() {
-  const pc = !window.NWAndroid, on = {}, emit = s => player === self && (on.player_state_changed || []).forEach(f => f(s)); // na PC-u isti player vodi Spotify koji svira drugdje
+  const pc = !spApp, on = {}, emit = s => player === self && (on.player_state_changed || []).forEach(f => f(s)); // na PC-u isti player vodi Spotify koji svira drugdje
   let polled = 0; // kad je zadnji put nešto stvarno sviralo
   let next = [], lastId = null, lastItem = null, key = '', busy = 0, back = false, want = null, ctxUri = null, lastCtx = null, seeded = false, nextOk = false, tries = 0, target = null, chain = Promise.resolve(), fromQ = null, hush = 0, seekAt = 0; // back: prevs je već ažuriran optimistički
   // prethodne pjesme {t, c: kontekst} za instant "prev": prev pušta baš tu pjesmu, pa ekran i Spotify uvijek kažu isto
@@ -387,7 +408,7 @@ function loadRemote() {
     seek: ms => (seekAt = Date.now() + 3000, cmd('/seek?position_ms=' + Math.round(ms), 'PUT', () => ({ position: ms }))),
     setVolume(x) { if (LK.away) { const pct = LK.away.volume_percent = Math.round(100 * awayGain(x)); LK.avol = { pct, v: x * 100 }; clearTimeout(self.vt); self.vt = setTimeout(() => sp('/me/player/volume?volume_percent=' + pct, { method: 'PUT' }).catch(() => {}), 150); } }, // na samom mobitelu glasnoću vode njegove tipke
   };
-  if (pc) LK.far = self; else player = LK.local = self;
+  if (pc) LK.far = self; else { LK.local = self; if (!LK.rem) player = self; }
   self.addListener('player_state_changed', s => { state = s && { ...s, at: Date.now() }; { const k = qIdx(s?.track_window?.current_track); if (k >= 0) Q.i = k; } syncHold(); if (s && !s.paused && SCP.on) scStop(); renderNow(); mixWatch(s);
     // covere iduće i prethodne pjesme učitaj unaprijed da swipe odmah ima sliku
     [...(s?.track_window?.next_tracks || []).slice(0, 2), s && self.peekPrev()].forEach(t => t?.album?.images?.forEach((im, k) => (k === 0 || k === t.album.images.length - 1) && (new Image().src = im.url))); });
@@ -396,7 +417,7 @@ function loadRemote() {
   if (!pc) setInterval(() => { if (!document.hidden && (!window.NWBG || keepOn())) localCheck(); }, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 }
-const needDev = async () => LK.rem || LK.away?.id || deviceId || await player?.ensure?.();
+const needDev = async () => LK.rem || LK.away?.id || deviceId || (await sdkUp, deviceId) || await player?.ensure?.();
 
 async function playTrack(i) {
   if (isDead(tracks[i])) return deadToast();
@@ -414,7 +435,7 @@ const startIn = (t, c, pos, old) => player?.play ? player.play(t, c, pos, old) :
 let lastPlay = (() => { try { return JSON.parse(localStorage.nw_last || 'null'); } catch { return null; } })();
 function saveLast() {
   if (LK.rem) return;
-  if (window.NWBG && !SCP.on && !keepOn()) return; // u pozadini ne znamo što Spotify svira
+  if (window.NWBG && !SCP.on && !keepOn() && spApp) return; // u pozadini ne znamo što Spotify svira
   const t = curTrack(); if (!t || t.nw) return; const play = !curPaused(), same = lastPlay?.t.id === t.id; if (!play && !same) return;
   lastPlay = { t: { ...slimT(t), sc: t.sc, url: t.url }, c: Q?.ctx || player?.context?.() || null, pos: curPos(), at: play ? Date.now() : lastPlay.at, mix: MIX.active ? { id: MIX.id, i: MIX.i } : null };
   try { localStorage.nw_last = JSON.stringify(lastPlay); } catch {}
@@ -468,8 +489,8 @@ function renderNow() {
   paintMini(); presence();
   if (!t || t.id === lastNp) return tick();
   // PC: AI analiza kreće unaprijed (reseller odgovara 25-70 s), i za iduće dvije iz reda. Tek kad se pjesma zadrži, da brzo preskakanje ne troši AI i zahtjeve.
-  if (!window.NWAndroid && !LK.rem) { clearTimeout(renderNow.t); renderNow.t = setTimeout(() => { if (curId !== t.id) return; aiPrefetch(t);
-    sp('/me/player/queue').then(j => { const q = (j?.queue || []).filter(x => x?.type === 'track'); if (sameT(j?.currently_playing, t)) { player.far = { id: t.id, q }; paintQ(); } q.slice(0, 2).forEach(aiPrefetch); }).catch(() => {}); }, 1500); }
+  if (!spApp && !LK.rem) { clearTimeout(renderNow.t); renderNow.t = setTimeout(() => { if (curId !== t.id) return; if (!window.NWAndroid) aiPrefetch(t);
+    sp('/me/player/queue').then(j => { const q = (j?.queue || []).filter(x => x?.type === 'track'); if (sameT(j?.currently_playing, t)) { player.far = { id: t.id, q }; paintQ(); } if (!window.NWAndroid) q.slice(0, 2).forEach(aiPrefetch); }).catch(() => {}); }, 1500); }
   lastNp = curId = t.id; paintLikes(); if (t.sc || t.nw) { $('#npLike').classList.add('hidden'); $('#npInfo').disabled = true; } else if (!likedMem) checkLiked([t.id]);
   if (!state.paused && !t.nw) statPlay('sp', t.id, t.name, t.artists.map(a => a.name).join(', '));
   if (!$('#npv').classList.contains('hidden')) openNp();
@@ -1028,15 +1049,15 @@ async function info(id) {
 
 // ---------- Postavke ----------
 function openSettings(msg) {
-  $('#scOn').checked = cfg.sc !== false; $('#scGain').value = cfg.scGain ?? 60; $('#scGainV').textContent = (cfg.scGain ?? 60) + '%'; $('#vizOn').checked = cfg.viz !== false; $('#scUser').value = cfg.scUser || ''; $('#cid').value = cfg.clientId || ''; $('#dkey').value = cfg.dkKey || ''; $('#dcid').value = cfg.discordId || ''; $('#aikey').value = cfg.aiKey || ''; $('#aimodel').value = cfg.aiModel || ''; $('#aiSpent').textContent = T('AI today: {0} of {1} ¢', (aiSpent() * 100).toFixed(1), AI_CAP * 100); $('#redir').textContent = REDIRECT;
-  $('#dkStatus').textContent = ''; if (typeof msg === 'string') toast(msg); $('#settings').showModal();
+  $('#scOn').checked = cfg.sc !== false; $('#scGain').value = cfg.scGain ?? 60; $('#scGainV').textContent = (cfg.scGain ?? 60) + '%'; $('#vizOn').checked = cfg.viz !== false; $('#xfade').value = cfg.xfade ?? 5; $('#xfade').oninput(); $('#scUser').value = cfg.scUser || ''; $('#cid').value = cfg.clientId || ''; $('#dkey').value = cfg.dkKey || ''; $('#dcid').value = cfg.discordId || ''; $('#aikey').value = cfg.aiKey || ''; $('#aimodel').value = cfg.aiModel || ''; $('#aiSpent').textContent = T('AI today: {0} of {1} ¢', (aiSpent() * 100).toFixed(1), AI_CAP * 100); $('#redir').textContent = REDIRECT;
+  $('#dkStatus').textContent = ''; if (typeof msg === 'string') toast(msg); $('#setKeys').open = !cfg.clientId; $('#settings').returnValue = ''; $('#settings').showModal(); $('.sbody').scrollTop = 0; // returnValue ostaje od prošlog spremanja
 }
 $('#settings').addEventListener('close', () => {
   if ($('#settings').returnValue !== 'save') return;
   const changed = cfg.clientId !== $('#cid').value.trim();
   const dkOld = cfg.dkKey; cfg.clientId = $('#cid').value.trim(); cfg.dkKey = $('#dkey').value.trim();
   if (cfg.discordId && !$('#dcid').value.trim()) fetch('/discord', { method: 'POST', body: JSON.stringify({ client_id: cfg.discordId, clear: true }) }).catch(() => {});
-  cfg.discordId = $('#dcid').value.trim(); lastPresence = ''; cfg.sc = $('#scOn').checked; cfg.scGain = +$('#scGain').value; cfg.viz = $('#vizOn').checked; scNav(); const su = $('#scUser').value.trim(); if (su !== (cfg.scUser || '')) { cfg.scUser = su; setTimeout(() => scSync(true), 300); }
+  cfg.discordId = $('#dcid').value.trim(); lastPresence = ''; cfg.sc = $('#scOn').checked; cfg.scGain = +$('#scGain').value; cfg.viz = $('#vizOn').checked; cfg.xfade = +$('#xfade').value; scNav(); const su = $('#scUser').value.trim(); if (su !== (cfg.scUser || '')) { cfg.scUser = su; setTimeout(() => scSync(true), 300); }
   if (cfg.aiKey !== $('#aikey').value.trim() || cfg.aiModel !== $('#aimodel').value.trim()) { cfg.aiKey = $('#aikey').value.trim(); cfg.aiModel = $('#aimodel').value.trim(); lyr.id = null; if (npOpen()) openNp(); }
   localStorage.nw_cfg = JSON.stringify(cfg); toast(T('Saved ✓'));
   if (cfg.dkKey && cfg.dkKey !== dkOld) dkTest().then(m => toast(T('Saved ✓ DistroKids key works') + m), e => toast(T('Saved, but DistroKids: ') + e.message));
@@ -1069,7 +1090,7 @@ function setPal(p) {
 }
 function paintPal() {
   const cur = JSON.parse(localStorage.nw_pal || 'null')?.main || PALS[0][1].main;
-  $('#pal').innerHTML = PALS.map(([n, p], i) => `<button type="button" data-i="${i}" class="${p.main === cur ? 'on' : ''}" title="${n}"><div><div style="display:flex">${['dark', 'main', 'light', 'accent'].map(k => `<i style="background:${p[k]}"></i>`).join('')}</div><small>${n}</small></div></button>`).join('');
+  $('#pal').innerHTML = PALS.map(([n, p], i) => `<button type="button" data-i="${i}" class="${p.main === cur ? 'on' : ''}" aria-pressed="${p.main === cur}"><span>${['dark', 'main', 'light', 'accent'].map(k => `<i style="background:${p[k]}"></i>`).join('')}</span><small>${n}</small></button>`).join('');
   $('#palMain').value = cur;
 }
 $('#pal').onclick = e => { const b = e.target.closest('[data-i]'); if (b) setPal(PALS[b.dataset.i][1]); };
@@ -1530,6 +1551,8 @@ function presence() {
     large_image: t.album.images[0]?.url, large_text: t.album.name, start, end: start + state.duration } : { client_id: cfg.discordId, clear: true }) }).catch(() => {});
 }
 
+Object.assign(HR, { 'Look': 'Izgled', 'Pick one, the app matches the rest.': 'Izaberi jednu, app složi ostale.', 'Visualizer': 'Vizualizator', 'Pulses to the beat': 'Pulsira u ritmu', 'Paste a link in Search and it plays here.': 'Zalijepi link u Pretragu i svira ovdje.', 'SoundCloud loudness': 'Glasnoća SoundClouda', 'SoundCloud profile': 'SoundCloud profil',
+  'Your likes are added to "SoundCloud likes" every 30 minutes. They must be public.': 'Lajkovi se dodaju u "SoundCloud lajkovi" svakih 30 minuta. Moraju biti javni.', 'Sync likes now': 'Uskladi lajkove', 'Keys and connections': 'Ključevi i veze', 'Already set up. Change only if you use your own.': 'Već je podešeno. Mijenjaj samo ako imaš svoje.' });
 // Statični HTML je na engleskom; za hrvatski prevedi tekst i atribute.
 if (L === 'hr') {
   document.documentElement.lang = 'hr';
@@ -1838,7 +1861,7 @@ function advance() {
 document.documentElement.style.setProperty('--na', JSON.stringify(T('Unavailable')));
 let hold = '';
 // Android sam prati točan kraj ove pjesme i odmah pauzira Spotify. Zove se i na svaku promjenu pjesme, da ne pauzira onu koju je vlasnik upravo odabrao.
-function syncHold() { const h = !SCP.on && takeover() && curTrack()?.name || ''; if (h !== hold) { hold = h; window.NWAndroid?.hold?.(h); } }
+function syncHold() { const h = spApp && !SCP.on && takeover() && curTrack()?.name || ''; if (h !== hold) { hold = h; window.NWAndroid?.hold?.(h); } }
 window.nwEnd = name => { if (!SCP.on && takeover() && curTrack()?.name === name) advance(); };
 // Spotify nam ne javi kraj pjesme, pa kad je na zadnjih 0,7 s (ili je već stao) prebacimo na ono što je u našem redu
 setInterval(() => {
@@ -2108,9 +2131,24 @@ const proxied = u => !u ? '' : /scdn\.co|spotifycdn|sndcdn/.test(u) ? '/img?u=' 
 // Uho glasnoću ne čuje linearno: bez krivulje je klizač na 10 % još jako glasan, a sva tišina stane u zadnja 2-3 %. Mobitel ima svoje tipke pa ostaje linearno.
 // .25 (-12 dB): SDK ne izjednačava glasnoću kao Spotify app, pa je vlasniku i trećina klizača bila preglasna. Glasnije od toga ide preko Windows glasnoće.
 function volGain(v) { return window.NWAndroid ? v / 100 : .25 * (v / 100) ** 3; }
-function scVol(v = +$('#vol').value) { return volGain(v) * (cfg.scGain ?? 60); }
-function putVol(v) { if (LK.rem) { LK.snap && (LK.snap.vol = v); clearTimeout(putVol.t); putVol.t = setTimeout(() => linkCmd('vol', { v }), 60); return; } if (LK.away) player.setVolume(v / 100); else player?.setVolume(volGain(v)); SCP.w?.setVolume(scVol(v)); clearTimeout(putVol.t);
-  putVol.t = setTimeout(async () => { try { localStorage.nw_voldiag = JSON.stringify({ v, treba: volGain(v), sdk: await player?.getVolume?.() }); } catch {} }, 800); } // je li Spotify stvarno primio glasnoću
+function scVol(v = +$('#vol').value) { return volGain(v) * fadeG * (cfg.scGain ?? 60); }
+// ---- Crossfade (0.25.0): kraj pjesme se stiša, početak iduće pojača. Dvije Spotify pjesme odjednom SDK ne može, a ni Spotifyjeva pravila ne daju, pa preklapanja nema.
+// Radi samo za zvuk koji daje Nightwave; kad svira Spotify app, vrijedi njezin Crossfade.
+let fadeG = 1, fadeIn = false;
+function fadeAt(pos, dur, n) {
+  if (!n || dur && dur < n * 4) { fadeIn = false; return 1; }
+  const left = dur - 700 - pos; // na zadnjih 0,7 s već ide iduća (advance)
+  if (dur && left < n) { fadeIn = true; return Math.sin(Math.PI / 2 * Math.max(0, left / n)); }
+  if (fadeIn && pos < n / 2) return Math.sin(Math.PI * pos / n); // samo ako se prethodna stišala: klik na pjesmu kreće odmah punom glasnoćom
+  fadeIn = false; return 1;
+}
+setInterval(() => {
+  if (LK.rem || LK.away || spApp && !SCP.on) return;
+  const g = fadeAt(!SCP.on && state?.guess && curPos() < 3000 ? 0 : curPos(), curDur() || 0, (cfg.xfade ?? 5) * 1000); // guess: pjesma je na ekranu, a zvuk još nije krenuo
+  if (g !== fadeG) { fadeG = g; putVol(putVol.v ?? +$('#vol').value); }
+}, 200);
+function putVol(v) { if (LK.rem) { LK.snap && (LK.snap.vol = v); clearTimeout(putVol.t); putVol.t = setTimeout(() => linkCmd('vol', { v }), 60); return; } putVol.v = v; if (LK.away) player.setVolume(v / 100); else player?.setVolume(volGain(v) * fadeG); SCP.w?.setVolume(scVol(v)); clearTimeout(putVol.t);
+  putVol.t = setTimeout(async () => { try { localStorage.nw_voldiag = JSON.stringify({ v, treba: volGain(v) * fadeG, sdk: await player?.getVolume?.() }); } catch {} }, 800); } // je li Spotify stvarno primio glasnoću
 
 
 // ---- Vizualizator: Spotify ne daje zvuk, pa tempo pjesme procijeni AI (jednom po pjesmi, spremi se); puls ide po poziciji pjesme.
@@ -2289,6 +2327,7 @@ $('#moreBtn').onclick = e => {
 };
 Object.assign(HR, { 'Tag…': 'Označi…', 'Tags (comma separated)': 'Tagovi (odvoji zarezom)', 'Tagged: {0}': 'Označeno: {0}', 'Similar songs': 'Slične pjesme', 'Finding similar songs…': 'Tražim slične pjesme…', 'Like {0}': 'Kao {0}', 'Share as image': 'Podijeli kao sliku', 'Save image': 'Spremi sliku', 'Copy': 'Kopiraj', 'Close': 'Zatvori', 'Copied ✓': 'Kopirano ✓', 'Fullscreen': 'Preko cijelog ekrana', 'Sleep timer': 'Sleep timer', 'End of this song': 'Na kraju ove pjesme', 'Turn off': 'Isključi', 'Sleep timer off': 'Sleep timer isključen', 'Stopping after this song ☾': 'Staje nakon ove pjesme ☾', 'Stopping in {0} min ☾': 'Staje za {0} min ☾', 'My Wrapped (this month)': 'Moj Wrapped (ovaj mjesec)', 'No listening saved for that month yet.': 'Za taj mjesec još nema spremljenog slušanja.', 'hours of music': 'sati glazbe', 'minutes of music': 'minuta glazbe', 'TOP ARTIST': 'TOP IZVOĐAČ', 'TOP SONGS': 'TOP PJESME', 'songs': 'pjesama', 'artists': 'izvođača', 'from SoundCloud': 'sa SoundClouda', 'Top SoundCloud': 'Top SoundCloud', 'Visualizer (pulses to the beat)': 'Vizualizator (puls u ritmu)', 'SoundCloud loudness': 'Glasnoća SoundClouda', 'Wrapped': 'Wrapped' });
 
+$('#xfade').oninput = () => { const n = $('#xfade').value; $('#xfadeV').textContent = +n ? n + ' s' : T('Off'); };
 $('#scGain').oninput = e => { $('#scGainV').textContent = e.target.value + '%'; cfg.scGain = +e.target.value; SCP.w?.setVolume(scVol()); };
 
 // ---------- 0.9.0: nova izdanja, playlista iz popisa/screenshota, mix po dobu dana ----------
@@ -2455,20 +2494,21 @@ Object.assign(HR, { 'Move up': 'Pomakni gore', 'Move down': 'Pomakni dolje', 'Mo
 // Servis (PlayerService) treba naslov, cover i poziciju; šaljemo samo kad se nešto promijeni ili pozicija skoči.
 function nwPush() {
   const A = window.NWAndroid; if (!A?.media) return;
-  const t = (LK.rem || SCP.on || keepOn()) && curTrack();
+  const t = (LK.rem || SCP.on || keepOn() || !spApp && !LK.away) && curTrack();
   if (!t) { if (nwPush.k !== 'off') { nwPush.k = 'off'; A.mediaOff(); } return; }
   // učitavanje iduće pjesme se računa kao sviranje, inače bi Android usred prijelaza uspavao mobitel
   const play = SCP.on ? SCP.playing || !!SCP.load : !curPaused(), pos = curPos(), now = Date.now();
-  const k = [t.id, t.name, play, Math.round(curDur() / 1000)].join('|'), want = (nwPush.pos || 0) + (play ? now - nwPush.at : 0);
+  const sh = SCP.on || !state ? -1 : +!!state.shuffle, rp = state?.repeat_mode || 0; // -1: SoundCloud nema shuffle ni repeat, pa se gumbi ne pokazuju
+  const k = [t.id, t.name, play, Math.round(curDur() / 1000), sh, rp].join('|'), want = (nwPush.pos || 0) + (play ? now - nwPush.at : 0);
   if (k === nwPush.k && Math.abs(pos - want) < 2500) return;
   Object.assign(nwPush, { k, pos, at: now });
-  A.media(t.name || '', t.artists.map(a => a.name).join(', '), t.album?.images?.[0]?.url || '', play, pos, curDur());
+  A.media(t.name || '', t.artists.map(a => a.name).join(', '), t.album?.images?.[0]?.url || '', play, pos, curDur(), sh, rp);
 }
 setInterval(nwPush, 500);
 // tipke sa zaključanog ekrana, slušalica i widgeta
 window.nwCmd = (a, v) => {
   if (a === 'noisy') { if (LK.rem) return; a = 'pause'; } // iskopčane slušalice na mobitelu ne smiju zaustaviti PC
-  if (a === 'next' || a === 'prev') return $('#' + a).click();
+  if (['next', 'prev', 'shuffle', 'repeat'].includes(a)) return $('#' + a).click();
   if (!curTrack()) return $('#play').click();
   if (a === 'seek') return SCP.on ? SCP.w?.seekTo(v) : player?.seek(v);
   if (a === 'toggle') a = curPaused() ? 'play' : 'pause';
@@ -2491,7 +2531,7 @@ function linkSend(k, d) {
 }
 function linkCmd(a, d) { LK.n++; LK.nAt = Date.now(); linkSend('cmd', { ...d, a, n: LK.n }); }
 const linkHere = () => !LK.rem && (SCP.on ? !!(SCP.playing || SCP.load) : player === LK.local && !LK.away && !!state && !state.paused); // svira li baš ovaj uređaj
-const linkIdle = () => window.NWBG && !LK.rem && !SCP.on && !keepOn(); // mobitel u pozadini, a Nightwave ne vodi sviranje: Android ga uspava
+const linkIdle = () => window.NWBG && !LK.rem && !SCP.on && !keepOn() && (spApp || !state); // mobitel u pozadini, a Nightwave ne vodi sviranje: Android ga uspava
 const linkVol = () => window.NWAndroid ? NWAndroid.vol?.() ?? 50 : +$('#vol').value;
 const linkHi = re => linkSend('hi', { re, uid: me.id, name: LK.name, pc: !window.NWAndroid, sp: deviceId, own: LK.own || linkHere(), on: linkHere() });
 
@@ -2499,14 +2539,14 @@ const linkHi = re => linkSend('hi', { re, uid: me.id, name: LK.name, pc: !window
 const awayGain = x => LK.away?.name === 'Nightwave' ? .25 * x ** 3 : x;
 const awayVol = () => { const p = LK.away?.volume_percent ?? 50; return LK.avol?.pct === p ? LK.avol.v : LK.away?.name === 'Nightwave' ? Math.min(100, Math.cbrt(p / 25) * 100) : p; };
 function goLocal() { if (LK.rem || player === LK.local) return; LK.away = null; player = LK.local; state = null; lastNp = null; $('#vol').value = localStorage.nw_vol ?? 60; renderNow(); paintDev(); player.sync(); }
-function goFar(dev) { LK.away = dev; if (window.NWAndroid) return player.sync(); if (!LK.far) loadRemote(); player = LK.far; lastNp = null; $('#vol').value = awayVol(); paintDev(); player.sync(); }
+function goFar(dev) { LK.away = dev; if (spApp) return player.sync(); if (!LK.far) loadRemote(); player = LK.far; lastNp = null; $('#vol').value = awayVol(); paintDev(); player.sync(); }
 
 // Zvuk je krenuo na drugom uređaju: utišaj se i postani daljinski
 function linkEnter(sc) {
   if (LK.rem) return; const was = linkHere() && !SCP.on;
   UQ = []; RET = null; MIX.active = false; LK.shut = Date.now() + 3000;
   if (SCP.on) { SCP.w?.pause(); SCP.on = SCP.playing = SCP.load = false; }
-  if (was) window.NWAndroid ? sc && deviceId && sp('/me/player/pause?device_id=' + deviceId, { method: 'PUT' }).catch(() => {}) : LK.local.pause(); // ako tamo svira Spotify, ovaj je već sam stao
+  if (was) spApp ? sc && deviceId && sp('/me/player/pause?device_id=' + deviceId, { method: 'PUT' }).catch(() => {}) : LK.local.pause(); // ako tamo svira Spotify, ovaj je već sam stao
   Object.assign(LK, { rem: true, own: false, away: null, snap: null }); player = linkP; state = null; lastNp = null; syncHold(); paintDev();
 }
 function linkLeave() {
@@ -2576,7 +2616,7 @@ const linkSay = t => linkSend('say', { t }); // poruka onome tko drži drugi ure
 function linkGive() { const s = linkSess(); if (!s) return false; linkSend('sess', { s }); if (s.mix || SCP.on) nwCmd('pause'); return true; } // čisti Spotify prelazi sam, bez prekida
 async function linkTake(s) {
   linkLeave(); goLocal(); RET = null; MIX.active = false; UQ = [];
-  const sc = s.t.sc, dev = sc || (window.NWAndroid ? await LK.local.ensure() : deviceId); if (!dev) { linkSay(window.NWAndroid ? 'Spotify is not running on that phone.' : 'The player on your PC is not connected to Spotify yet. Try again in a few seconds.'); return window.NWAndroid || toast(T('Player is still connecting, try again in a second.')); }
+  const sc = s.t.sc, dev = sc || (spApp ? await LK.local.ensure() : (await sdkUp, deviceId)); if (!dev) { linkSay(window.NWAndroid ? 'Spotify is not running on that phone.' : 'The player on your PC is not connected to Spotify yet. Try again in a few seconds.'); return window.NWAndroid || toast(T('Player is still connecting, try again in a second.')); }
   LK.away = null;
   if (s.mix) linkMix(s.mix.m, s.mix.i, 1, s.pos);
   else if (sc) { SCP.ord = s.ord; scPlay(s.t.url, { title: s.t.name, user: s.t.artists[0].name, art: s.t.album.images[0]?.url }, s.pos); }
@@ -2644,9 +2684,10 @@ else {
   const es = new EventSource('/link/events');
   es.onmessage = e => { const m = JSON.parse(e.data); if (m.name) LK.name = m.name; if ('up' in m) nwLinkUp(m.up); if (m.rx) nwLinkRx(m.rx); if (m.web) webDo(m.web); };
   es.onerror = () => LK.sock && nwLinkUp(false);
-  // Mobitel svira Spotify, a Nightwave na njemu nije otvoren: pokaži to i vodi preko Spotifyja
+}
+{ // Spotify svira na drugom uređaju, a Nightwave na njemu nije otvoren: pokaži to i vodi preko Spotifyja
   setInterval(async () => {
-    if (document.hidden || !tok || !LK.local || LK.rem || LK.own || SCP.on || player !== LK.local || state) return;
+    if (spApp || !deviceId || window.NWBG || document.hidden || !tok || !LK.local || LK.rem || LK.own || SCP.on || player !== LK.local || state) return;
     const j = await sp('/me/player').catch(() => null); if (j?.is_playing && j.device?.id && j.device.id !== deviceId && !LK.rem && !state && !SCP.on && player === LK.local) goFar(j.device);
   }, 5000);
 }
@@ -2655,23 +2696,24 @@ else {
 const DEVI = { pc: '<svg viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-6v2h3v2H7v-2h3v-2H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm1 2v8h14V7z"/></svg>', ph: '<svg viewBox="0 0 24 24"><path d="M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 3v12h8V5zm4 13.3a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg>' };
 const devName = d => d.name === 'Nightwave' ? T('Nightwave on PC') : d.name;
 function paintDev() {
-  const o = LK.rem ? LK.peer : LK.away && { name: devName(LK.away), pc: LK.away.type !== 'Smartphone' }, k = JSON.stringify([o, LK.ok]); if (k === paintDev.k) return; paintDev.k = k;
+  const o = LK.rem ? LK.peer : LK.away && { name: devName(LK.away), pc: LK.away.type !== 'Smartphone' && LK.away.name !== 'Nightwave Mobile' }, k = JSON.stringify([o, LK.ok]); if (k === paintDev.k) return; paintDev.k = k;
   document.body.classList.toggle('remote', !!o); $('#npDev').textContent = o ? T('Playing on {0}', o.name) : '';
   $('#npvDev').innerHTML = (o ? DEVI[o.pc ? 'pc' : 'ph'] : $('#devBtn').innerHTML) + `<span>${esc(o ? o.name : T('Devices'))}</span>`; $('#devBtn').classList.toggle('on', !!o || LK.ok);
   window.NWAndroid?.remoteVol?.(!!o);
 }
 let devL = [];
 const devRows = () => [{ d: 'me', on: !LK.rem && !LK.away, pc: !window.NWAndroid, name: T('This device') }, ...LK.ok ? [{ d: 'peer', on: LK.rem, pc: LK.peer.pc, name: LK.peer.name }] : [],
-  ...devL.filter(d => d.id && d.id !== deviceId && !(LK.ok && (d.id === LK.peer.sp || LK.peer.pc && d.name === 'Nightwave'))).map(d => ({ d, on: LK.away?.id === d.id, pc: d.type !== 'Smartphone', name: devName(d) }))];
+  ...devL.filter(d => d.id && d.id !== deviceId && !(LK.ok && (d.id === LK.peer.sp || LK.peer.pc && d.name === 'Nightwave'))).map(d => ({ d, on: LK.away?.id === d.id, pc: d.type !== 'Smartphone' && d.name !== 'Nightwave Mobile', name: devName(d) }))];
 const devLoad = async () => devL = (await sp('/me/player/devices').catch(() => null))?.devices || devL;
 async function devMenu(e) {
   e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(), x = r.left - 120, y = r.top - 260; let open = true;
   const draw = () => {
     const mine = !LK.rem && !LK.away;
     menu(x, y, [{ h: T('Connect to a device') }, ...devRows().map(r => ({ t: (r.on ? '● ' : '') + (r.pc ? '🖥  ' : '📱  ') + r.name, f: () => pickDev(r.d) })),
-      ...window.NWAndroid ? [] : [{ t: '🌐  ' + T('Remote in a browser…'), f: webOpen }]]);
+      ...window.NWAndroid ? [{ t: '🎧  ' + T(spApp ? 'Play Spotify inside Nightwave' : 'Play through the Spotify app'), f: () => { cfg.spApp = !spApp; localStorage.nw_cfg = JSON.stringify(cfg); if (!curPaused()) nwCmd('pause'); setTimeout(() => location.reload(), 600); } }] : [{ t: '🌐  ' + T('Remote in a browser…'), f: webOpen }]]);
     if (!mine) { const v = document.createElement('input'); v.type = 'range'; v.id = 'dvol'; v.min = 0; v.max = 100; v.setAttribute('aria-label', T('Volume')); v.value = LK.rem ? LK.snap?.vol ?? 50 : awayVol();
       v.oninput = () => LK.rem ? putVol(+v.value) : player.setVolume(v.value / 100); $('#menu').append(v); }
+    if (window.NWAndroid && spApp && localStorage.nw_sdkerr) $('#menu').insertAdjacentHTML('beforeend', `<p class="muted s dhint">${esc(localStorage.nw_sdkerr)}</p>`);
     if (!LK.ok) $('#menu').insertAdjacentHTML('beforeend', `<p class="muted s dhint">${LK.other ? esc(T('{0} is logged in to a different Spotify account. Log in with the same account on both.', LK.other)) : LK.sock ? T(window.NWAndroid ? 'Your PC is found, but the Nightwave window there is not answering. Open it.' : 'Your phone is found, but Nightwave there is not answering. Open it.') : T(window.NWAndroid ? 'To control your PC, open Nightwave on it. Both must be on the same Wi-Fi.' : 'To control your phone, open Nightwave on it. Both must be on the same Wi-Fi.')}</p>`);
   };
   draw(); await devLoad(); if (!$('#menu').classList.contains('hidden') && $('#menu').textContent.includes(T('Connect to a device'))) draw();
@@ -2697,6 +2739,8 @@ async function pickDev(d) {
 $('#devBtn').onclick = $('#npvDev').onclick = devMenu;
 // tipke za glasnoću na mobitelu dok zvuk ide drugdje
 window.nwVol = d => { if (LK.rem) { const v = Math.max(0, Math.min(100, (LK.snap?.vol ?? 50) + d * 5)); putVol(v); toast(`🔊 ${Math.round(v)} %`); } else if (LK.away) { const v = Math.max(0, Math.min(100, awayVol() + d * 5)); player.setVolume(v / 100); toast(`🔊 ${Math.round(v)} %`); } };
+Object.assign(HR, { 'Play Spotify inside Nightwave': 'Sviraj Spotify u Nightwaveu', 'Play through the Spotify app': 'Sviraj preko Spotify appa', 'Tap Play once more.': 'Dodirni Play još jednom.',
+  'This phone would not let Nightwave play Spotify by itself, so the Spotify app plays it.': 'Mobitel nije dao da Nightwave sam svira Spotify, pa svira Spotify app.' });
 Object.assign(HR, { 'Switching to {0}…': 'Prebacujem na: {0}…', 'Sound is already on this device.': 'Zvuk je već na ovom uređaju.', 'Nothing is playing. Start a song first.': 'Ništa ne svira. Prvo pusti pjesmu.',
   '{0} did not take over the sound. Click once in Nightwave there, then try again.': '{0} nije preuzeo zvuk. Klikni jednom u Nightwave na njemu pa probaj opet.',
   'The browser on your PC blocked the sound. Click once in Nightwave on the PC.': 'Preglednik na PC-u je blokirao zvuk. Klikni jednom u Nightwave na PC-u.', 'Spotify is not running on that phone.': 'Spotify na mobitelu nije upaljen.', 'The player on your PC is not connected to Spotify yet. Try again in a few seconds.': 'Player na PC-u još nije spojen na Spotify. Probaj opet za par sekundi.',
