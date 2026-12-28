@@ -2,7 +2,7 @@
 const $ = s => document.querySelector(s);
 // Android app: Samsung uštedom/"Ukloni animacije" javlja reduced-motion, a vlasnik animacije želi; na desktopu poštuj postavku.
 const noMotion = () => !window.NWAndroid && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const SP = 'https://api.spotify.com/v1', DK = location.origin + '/dk'; // server.py prosljeđuje na distro.kids
+const SP = 'https://api.spotify.com/v1', DK = 'https://nightwave-dk.netlify.app'; // dk-proxy/ prosljeđuje na distro.kids
 const REDIRECT = location.origin + location.pathname;
 const SCOPES = 'streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state user-library-read user-library-modify user-read-recently-played user-top-read user-follow-read user-follow-modify playlist-read-private playlist-read-collaborative playlist-modify-private playlist-modify-public';
 const cfg = JSON.parse(localStorage.nw_cfg || '{}');           // {clientId, dkKey}
