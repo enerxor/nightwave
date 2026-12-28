@@ -34,10 +34,6 @@ if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location
     document.addEventListener('click', arm, true);
     addEventListener('popstate', () => { if (window.nwBack?.()) arm(); });
   }
-  // Spotify pušta prijavu samo s adresa upisanih u Dashboardu: pokaži točnu adresu, dodir je kopira
-  if (!localStorage.nw_tok) { const hr = localStorage.nw_lang === 'hr', u = location.origin + location.pathname, d = document.createElement('div'); d.className = 'rdr';
-    d.innerHTML = `${hr ? 'Prvi put: ovu adresu dodaj u Spotify Dashboard kao Redirect URI' : 'First time: add this address in the Spotify Dashboard as a Redirect URI'}<button></button>`;
-    const b = d.querySelector('button'); b.textContent = u + ' ⧉'; b.onclick = () => navigator.clipboard.writeText(u).then(() => b.textContent = u + ' ✓', () => {}); document.querySelector('.hero')?.append(d); }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 
   // Gumb za instalaciju, dok Nightwave nije instaliran
