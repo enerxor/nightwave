@@ -1226,9 +1226,10 @@ async function loadLyr(t) {
   }
   if (lyr.lines.length && !window.NWAndroid) aiPlan(t);
 }
+let npSeek = null; // 0–1 dok prst vuče traku trajanja na Now playing
 function paintNp() {
   if (!npOpen() || !state && !SCP.on) return;
-  const pos = curPos(), dur = curDur(), paused = curPaused();
+  const dur = curDur(), pos = npSeek == null ? curPos() : npSeek * dur, paused = curPaused();
   $('#npvPos').textContent = fmt(pos); $('#npvLeft').textContent = '-' + fmt(dur - pos); $('#npvTime').textContent = fmt(pos);
   $('#npvBar').style.width = (dur ? pos / dur * 100 : 0) + '%';
   $('#npvPlay').innerHTML = paused ? IC.play : IC.pause; $('#island').classList.toggle('paused', paused);
@@ -1815,8 +1816,15 @@ setTimeout(() => { $('#app').classList.remove('intro'); setSide(!narrow()); }, 1
   const wm = document.createElement('div'); wm.className = 'wmark'; wm.innerHTML = 'Night<i>wave</i>'; $('#app').append(wm); const bf = document.createElement('div'); bf.className = 'bfade'; $('#app').append(bf);
   if (narrow()) $('#sideOpen').innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>';
   if (narrow()) tabs.querySelector('[data-tab=menu] svg').outerHTML = $('#sideOpen').innerHTML;
-  $('.infoc .seek').onclick = e => { const r = e.currentTarget.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-    SCP.on ? SCP.w.seekTo(Math.round(f * SCP.dur)) : state && player?.seek(Math.round(f * state.duration)); };
+  // Traka trajanja: povlačenje i dodir idu istim putem, skok u pjesmi tek kad se prst digne. Test: test/seek_run.js
+  const sk = $('.infoc .seek'); let sp = null;
+  const skAt = e => { const r = sk.getBoundingClientRect(); npSeek = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); paintNp(); };
+  const skEnd = (e, ok) => { if (sp?.id !== e.pointerId) return; const f = npSeek, { dur } = sp; sp = npSeek = null; sk.classList.remove('drag');
+    if (ok && dur === curDur()) { const ms = Math.round(f * dur); if (SCP.on) { SCP.w?.seekTo(ms); SCP.pos = ms; } else player?.seek(ms); } paintNp(); }; // drugo trajanje: pjesma se promijenila usred povlačenja
+  sk.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); // inače povlačenje pomiče cijeli ekran
+  sk.onpointerdown = e => { if (sp || e.button || !curDur()) return; sp = { id: e.pointerId, dur: curDur() }; sk.setPointerCapture(e.pointerId); sk.classList.add('drag'); skAt(e); };
+  sk.onpointermove = e => { if (sp?.id === e.pointerId) skAt(e); };
+  sk.onpointerup = e => skEnd(e, true); sk.onpointercancel = e => skEnd(e, false);
   tabs.onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; const v = b.dataset.tab;
     v === 'menu' ? setSide(true) : (setSide(false), show(v, document.querySelector(`.nav[data-view=${v}]`) || null)); };
   document.querySelector('.side').addEventListener('click', e => { if (narrow() && e.target.closest('[data-view],[data-pl],#openSettings')) setSide(false); });
