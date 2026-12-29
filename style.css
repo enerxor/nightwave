@@ -998,6 +998,33 @@ dialog .card{box-shadow:none} /* prozor reže sjenu, pa su ostajali četvrtasti 
   .skeys{display:none}
   .sfoot{padding-bottom:calc(var(--sb) + 14px)}
 }
+
+/* 0.25.2 PC Now playing: veći cover, naslov u Syne koji stane u jedan red, kartica obojena naslovnicom */
+@media (min-width:761px){
+  .npv-l{width:min(460px,34vw)}
+  .npv .artc{aspect-ratio:auto;height:clamp(min(258px,19vw),calc(100dvh - 88px - 86px - 28px - 150px - 206px),min(460px,34vw))} /* visina ekrana bez trake, razmaka, AI kartice i naslova */
+  .np-cap,.np-time,.artc::after{display:none}
+  .np-tag{padding:5px 11px;border-radius:999px;background:#0007}
+  .infoc{position:relative;isolation:isolate;overflow:hidden;flex:none;display:grid;grid-template-columns:36px 1fr 36px;gap:14px 10px;align-items:center;padding:18px 20px 16px;background:color-mix(in srgb,var(--npc,var(--a1)) 45%,#120818)}
+  .infoc::before{content:'';position:absolute;inset:-40px;z-index:-2;background:var(--cov,none) center/cover;filter:blur(26px) saturate(1.5)}
+  .infoc::after{content:'';position:absolute;inset:0;z-index:-1;background:
+    repeating-radial-gradient(circle at 100% 0,transparent 0 9px,#ffffff12 9px 10px),
+    linear-gradient(100deg,#0d0614d9,#0d0614a6 60%,#0d061473)}
+  .infoc .row{display:contents}
+  .infoc .row>div,.infoc .seek{grid-column:1/-1}
+  .infoc .row>div{container-type:inline-size}
+  .infoc h2{height:54px;font:800 clamp(22px,calc(100cqw / (var(--n,10) * .68)),46px)/54px Syne,sans-serif;letter-spacing:-.02em;background:linear-gradient(95deg,#fff 35%,var(--w1,#fff));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .infoc h2.long{font-size:21px;line-height:27px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+  .infoc #npvArtist{font-size:16px;font-weight:600;color:#ffffffd9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .infoc .seek{color:#ffffffd9}
+  .infoc .rb{width:36px;height:36px;margin:0;font-size:16px;grid-row:3}
+  .infoc #npvLike{grid-column:1}.infoc #npvMore{grid-column:3}.infoc .btns{grid-column:2;grid-row:3}
+}
+@media (min-width:761px) and (max-height:820px){
+  .infoc{gap:8px 10px;padding:12px 18px 10px}.infoc h2{height:44px;line-height:44px;font-size:clamp(22px,calc(100cqw / (var(--n,10) * .68)),36px)}.infoc h2.long{font-size:17px;line-height:22px}
+  .wid{min-height:112px}.wc{padding:10px 16px;gap:6px}
+  .npv .artc{height:clamp(min(258px,19vw),calc(100dvh - 88px - 86px - 28px - 112px - 160px),min(460px,34vw))}
+}
 #wake,#inst{position:fixed;z-index:96;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 162px);border:0;border-radius:99px;background:var(--light,#fff);color:#140b30;font:600 14px/1.2 inherit;font-family:inherit;box-shadow:0 12px 40px rgba(0,0,0,.45)}
 #wake{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 18px;width:max-content;max-width:calc(100vw - 24px)}
 #wake a{background:#140b30;color:#fff;text-decoration:none;padding:12px 18px;border-radius:99px}#wake button{border:0;background:none;color:inherit;font-size:16px;width:40px;height:40px}

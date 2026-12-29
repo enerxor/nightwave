@@ -57,10 +57,15 @@ async function token() {
   if (!tok) throw new Error(T('Not logged in'));
   return tok.access;
 }
-let spWait = 0; // Spotify 429: svi zahtjevi pričekaju koliko Spotify kaže (Retry-After), umjesto da ga i dalje zatrpavaju
+let spVia = false; let spWait = 0; // Spotify 429: svi zahtjevi pričekaju koliko Spotify kaže (Retry-After), umjesto da ga i dalje zatrpavaju
 async function sp(path, opts = {}, retry = true) {
   if (spWait > Date.now()) await new Promise(r => setTimeout(r, spWait - Date.now()));
-  const r = await fetch(SP + path, { signal: AbortSignal.timeout?.(20000), ...opts, headers: { Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json' } });
+  const o = { signal: AbortSignal.timeout?.(20000), ...opts, headers: { Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json' } };
+  let r; try { r = await fetch((spVia ? '/sp' : SP) + path, o); }
+  catch (e) { // Chrome zna odbiti Spotifyjeve odgovore samo za ovu adresu (0.25.1): tada ide preko exea. Samo GET, da se naredba ne izvrši dvaput.
+    if (spVia || e.name !== 'TypeError' || (o.method || 'GET') !== 'GET') throw e;
+    r = await fetch('/sp' + path, o).catch(() => null); if (!r?.headers.get('X-Nightwave')) throw e; // APK, PWA i exe bez mreže nemaju to zaglavlje
+    spVia = true; }
   if (r.status === 401 && retry) { tok.exp = 0; return sp(path, opts, false); }
   if (r.status === 429) { const ra = Math.max(1, +r.headers.get('Retry-After') || 3); spWait = Math.max(spWait, Date.now() + ra * 1000);
     if (retry && ra <= 15) return sp(path, opts, false);
@@ -101,16 +106,25 @@ function dkGet(path, id, days, extra) {
   const k = 'dk' + path + '/' + id;
   return dkWait[k] ||= (async () => {
     const c = await disk.get(k); if (c && Date.now() - c.t < days * 864e5) return c.j;
-    const j = await dk(path, { track_url: trackUrl(id), ...extra }); disk.put(k, { j, t: Date.now() }); return j;
+    const j = await dk(path, { track_url: trackUrl(id), ...extra }), v = { j, t: Date.now() }; await dkPut(k, v); if (LK.ok) linkSend('dkv', { l: [{ k, v }] }); return j;
   })().finally(() => delete dkWait[k]);
 }
+// popis zapamćenih odgovora {ključ: vrijeme}, da drugi uređaj zna što mu fali
+let dkIdx; const dkAll = () => dkIdx ||= (async () => { const o = {}; try { const c = await caches.open('nw');
+  for (const q of await c.keys()) { const k = decodeURIComponent(new URL(q.url).pathname.slice(5)); if (k.startsWith('dk/')) o[k] = (await (await c.match(q)).json()).t; } } catch {} return o; })();
+const dkPut = async (k, v) => { await disk.put(k, v); (await dkAll())[k] = v.t; };
 const distCache = JSON.parse(localStorage.nw_dist || '{}');
+const distName = j => j?.distributor?.name || (j?.unknown_licensor ? T('Unknown') : '—');
 const distChip = id => distCache[id] ? `<span class="chip dist">${esc(distCache[id].n)}</span>` : '';
 function nowDist(id) { const h = id ? distChip(id) : ''; $('#npDist').classList.toggle('hidden', !h); $('#npDist').textContent = h && distCache[id].n; }
 // Podaci o distributoru za Info; ime se odmah pokaže i u listi i u traci.
 const licensor = id => dkGet('/api/track/licensor-metadata', id, 30).then(j => {
-  distCache[id] = { n: j?.distributor?.name || (j?.unknown_licensor ? T('Unknown') : '—'), t: Date.now() }; localStorage.nw_dist = JSON.stringify(distCache);
-  document.querySelectorAll(`.tr[data-id="${id}"] .dc`).forEach(e => e.innerHTML = distChip(id)); if (curId === id && !SCP.on) nowDist(id); return j; });
+  distSet({ [id]: { n: distName(j), t: Date.now() } }); cloudSoon(); return j; });
+function distSet(o) {
+  for (const [id, d] of Object.entries(o)) { if (distCache[id]?.t > d.t) continue; distCache[id] = d;
+    document.querySelectorAll(`.tr[data-id="${CSS.escape(id)}"] .dc`).forEach(e => e.innerHTML = distChip(id)); if (curId === id && !SCP.on) nowDist(id); }
+  localStorage.nw_dist = JSON.stringify(distCache);
+}
 
 // ---------- Web Playback SDK ----------
 // Mobitel od 0.24.0 svira sam kao i PC. spApp = zvuk ipak daje Spotify app: kad mobitel ne da zaštićeni zvuk (Widevine) ili kad je tako odabrano u izborniku uređaja.
@@ -150,13 +164,13 @@ function startSdk(fail, up) {
 // PC: Next/Prev kao na mobitelu (0.19.0). SDK javi novo stanje tek kad pjesma krene, pa ekran odmah pokaže traženu pjesmu (want),
 // a dojave za druge pjesme se preskaču dok se SDK ne smiri. Tada check() uzme pravo stanje, da ekran i zvuk uvijek kažu isto.
 function deskPlayer(p) {
-  const raw = { next: p.nextTrack.bind(p), prev: p.previousTrack.bind(p), seek: p.seek.bind(p) }, hist = [];
+  const raw = { toggle: p.togglePlay.bind(p), resume: p.resume.bind(p), next: p.nextTrack.bind(p), prev: p.previousTrack.bind(p), seek: p.seek.bind(p) }, hist = [];
   let want = null, mine = false, chain = Promise.resolve(), n = 0, exact = 0, back = false, fromQ = null;
   const cur = () => state?.track_window?.current_track;
   const apply = s => {
     if (player !== p) return; const a = cur(), b = s?.track_window?.current_track;
     if (b && !sameT(a, b)) { if (a && !back) { hist.push(a); hist.splice(0, hist.length - 50); } fromQ = null; putVol(+$('#vol').value); } back = false;
-    state = s && { ...s, at: Date.now() }; const k = qIdx(b); if (k >= 0) Q.i = k;
+    state = s && { ...s, repeat_mode: s.guess ? REP : repReal(s.repeat_mode, s.paused), at: Date.now() }; const k = qIdx(b); if (k >= 0) Q.i = k;
     syncHold(); if (s && !s.paused && SCP.on) scStop(); renderNow(); mixWatch(s);
   };
   p.addListener('player_state_changed', s => {
@@ -166,8 +180,13 @@ function deskPlayer(p) {
   const onList = t => { const c = state?.context?.uri || ''; return !state?.shuffle && t.uri !== fromQ && qIdx(t) >= 0 && !(/^spotify:(playlist|album|artist):/.test(c) && c !== Q.ctx); };
   // iduća s liste; pjesma koje na listi nema je iz Spotifyjevog reda (dodana npr. s mobitela) i ide prva
   const listNext = (c, s1) => onList(c) && (!s1 || qIdx(s1) >= 0) ? qNext(c) : [];
-  const aim = (t, nx, c, pos = 0) => { want = { t, until: Date.now() + 8000, first: qIdx(t) > 0 && Q.items[Q.ctx ? 0 : Math.max(0, qIdx(t) - 30)] };
-    apply({ shuffle: false, repeat_mode: 0, ...state, guess: true, context: { uri: c || '' }, paused: false, position: pos, duration: t.duration_ms, track_window: { current_track: t, next_tracks: nx } }); };
+  // Spotify ima samo komad naše liste, pa bi u krug vrtio taj komad: na kraju liste sami idemo na prvu
+  const loopTo = c => REP === 1 && onList(c) && (!Q.ctx || state.context?.uri !== Q.ctx) && !qNext(c).length && Q.items.find(x => !isDead(x)) || null;
+  // nakon duge pauze Spotify zaboravi listu i stane iza te pjesme: pusti je ponovno zajedno s listom
+  const wake = () => { const c = cur(); if (!c || !state.paused || RET || Date.now() - state.at < 6e5) return false;
+    if (MIX.active) { mixGo(MIX.id, MIX.i, 1, curPos()); return true; } if (!onList(c)) return false; go(c, Q.ctx, curPos()); return true; };
+  const aim = (t, nx, c, pos = 0) => { want = { t, until: Date.now() + 8000, first: qIdx(t) > 0 && Q.items[Q.ctx ? 0 : qFrom(qIdx(t))] };
+    apply({ shuffle: false, repeat_mode: REP, ...state, guess: true, context: { uri: c || '' }, paused: false, position: pos, duration: t.duration_ms, track_window: { current_track: t, next_tracks: nx } }); };
   const settle = (w, ms) => { w.until = Date.now() + ms; setTimeout(async () => {
     if (want !== w) return; const s = await p.getCurrentState().catch(() => null); if (want !== w) return; want = null; const c = s?.track_window?.current_track; if (!c) return;
     if (w.t && w.first && sameT(c, w.first) && !sameT(c, w.t)) { setDead(w.t.id, true); deadToast(); const d = qNext(w.t)[0]; if (d) return go(d); } // lista krenula od prve: tražena se ne može pustiti
@@ -179,6 +198,7 @@ function deskPlayer(p) {
   const go = (t, c = Q?.ctx, pos = 0) => { aim(t, state?.shuffle ? [] : qNext(t), c, pos); return run(() => start(t, c, pos), true); };
   const prevOf = () => { const c = cur(); return !c ? null : onList(c) ? Q.items.slice(0, qIdx(c)).findLast(x => !isDead(x)) : hist.findLast(x => !sameT(x, c)); };
   Object.assign(p, {
+    togglePlay: async () => wake() || raw.toggle(), resume: async () => wake() || raw.resume(),
     sync: () => p.getCurrentState().then(s => { want = null; apply(s); }, () => {}),
     clear() { if (mine) return; if (want?.hold) { want.hold = false; settle(want, 4000); } else want = null; }, // nešto drugo je pušteno
     // kreće SoundCloud: zakašnjela dojava ili naredba Spotifyja ga ne smije ugasiti, a Spotify koji ipak krene stane
@@ -194,7 +214,7 @@ function deskPlayer(p) {
     seek(ms) { if (state) { state = { ...state, position: ms, at: Date.now() }; tick(); } return raw.seek(ms); },
     nextTrack() {
       const c = cur(); if (!c) return raw.next();
-      const nt = state.track_window.next_tracks || [], l = nt.filter(x => !sameT(x, c) && !isDead(x)), ln = listNext(c, l[0])[0], nx = ln || l[0];
+      const nt = state.track_window.next_tracks || [], l = nt.filter(x => !sameT(x, c) && !isDead(x)), ln = listNext(c, l[0])[0] || (!l[0] || qIdx(l[0]) >= 0) && loopTo(c), nx = ln || l[0];
       if (!nx) { want = { until: Date.now() + 8000 }; return run(raw.next); }
       if (ln && !(!want && sameT(nt[0], ln))) return go(ln);
       aim(nx, ln ? qNext(ln) : l.slice(1), state.context?.uri); want.next = !!ln; return run(raw.next); },
@@ -205,7 +225,9 @@ function deskPlayer(p) {
       return run(async () => { if (late) await raw.seek(0); await raw.prev(); }); },
   });
   // Spotify dobije najviše 100 pjesama odjednom: na kraju tog dijela nastavi listu
-  setInterval(() => { const c = player === p && cur(); if (c && !want && !SCP.on && !takeover() && !MIX.active && !state.paused && !state.repeat_mode && !state.track_window.next_tracks?.length && curPos() > state.duration - 700 && onList(c) && qNext(c)[0]) p.nextTrack(); }, 300);
+  setInterval(() => { const c = player === p && cur(); if (!c || want || SCP.on || takeover() || MIX.active || state.paused || REP === 2 || curPos() <= state.duration - 700 || !onList(c)) return;
+    const nt = state.track_window.next_tracks?.[0], nx = qNext(c)[0] || loopTo(c);
+    if (nx && (!nt || REP && (!Q.ctx || state.context?.uri !== Q.ctx) && qIdx(nt) >= 0 && !sameT(nt, nx))) go(nx); }, 300);
 }
 // ---------- Android: Spotify Connect ----------
 // Kad je spApp, na mobitelu svira Spotify app (Premium), a Nightwave ga vodi preko Web API-ja.
@@ -238,24 +260,42 @@ async function checkDead(l) { // zove se samo za pjesme koje se vide ili su idu�
 }
 const slimT = t => ({ id: t.id, uri: t.uri, name: t.name, duration_ms: t.duration_ms, artists: (t.artists || []).map(a => ({ id: a.id, name: a.name, uri: a.uri })),
   album: { id: t.album?.id, name: t.album?.name, uri: t.album?.uri, images: [t.album?.images?.[0], t.album?.images?.at(-1)].filter(Boolean) } });
-const keepQ = q => { Q = q; try { localStorage.nw_q = JSON.stringify(q); } catch {} };
-const setQ = (c, items, i = 0) => { const a = Math.max(0, i - 100); keepQ({ ctx: c || null, items: items.slice(a, a + 400).map(slimT), i: i - a }); };
+// Na disk ide 400 pjesama oko trenutne (ili 60 ako nema mjesta), u memoriji je cijela lista
+const cutQ = (q, n = 400) => { if (!q) return q; const a = Math.max(0, (q.i ?? 0) - (n >> 2)); return { ...q, items: q.items.slice(a, a + n), i: (q.i ?? 0) - a }; };
+const keepQ = q => { Q = q; for (const n of [400, 60]) try { localStorage.nw_q = JSON.stringify(cutQ(q, n)); return; } catch {} localStorage.removeItem('nw_q'); };
+const setQ = (c, items, i = 0) => keepQ({ ctx: c || null, items: items.map(slimT), i });
+const realCtx = c => /^spotify:(playlist|album|artist|user):|:collection$/.test(c || '') ? c : null;
+const knownQ = t => { const c = realCtx(player?.context?.()); return qIdx(t) >= 0 && (!c || c === Q.ctx); }; // svira li t iz liste Q
+// ---------- Repeat (0.28.2) ----------
+// 0 = lista do kraja pa stane, 1 = cijela lista u krug, 2 = jedna pjesma u krug. Pamti ga Nightwave, jer Spotify ne zna za Nightwave playliste i SoundCloud i zaboravi ga kad se app ugasi.
+let REP = +localStorage.nw_rep || 0, repOk = false, repAt = 0; // repOk: Spotify je potvrdio naš repeat, pa je svaka kasnija razlika promjena s drugog uređaja
+const rep = () => LK.rem || LK.away ? state?.repeat_mode || 0 : REP;
+const setRep = n => { REP = n; repOk = false; repAt = Date.now(); try { localStorage.nw_rep = n; } catch {} };
+function repReal(n, paused) { // n = što javlja Spotify
+  if (LK.rem || LK.away) return n;
+  if (n === REP) repOk = true;
+  else if (repOk) { setRep(n); repOk = true; }
+  else if (!paused && Date.now() - repAt > 5000) { repAt = Date.now(); setTimeout(() => LK.rem || LK.away || SCP.on || setMode({ repeat_mode: REP }), 300); }
+  return REP;
+}
 const qRest = () => Q ? Q.items.slice((Q.i ?? -1) + 1, (Q.i ?? -1) + 61).filter(x => !isDead(x)) : []; // nastavak liste iza zadnje svirane
 const sameT = (a, b) => !!a && !!b && (a.id === b.id || a.name === b.name && a.artists?.[0]?.name === b.artists?.[0]?.name); // Spotify zna vratiti istu pjesmu pod drugim id-em
 // Ista pjesma zna biti na listi više puta: uzmi onu najbližu mjestu na kojem smo, inače Next/Prev odlete na drugi kraj liste
 const qIdx = t => { if (!t || !Q) return -1; const own = Q.items.indexOf(t), at = Q.i ?? 0; if (own >= 0) return own;
   const near = f => Q.items.reduce((b, x, k) => f(x) && (b < 0 || Math.abs(k - at) <= Math.abs(b - at)) ? k : b, -1), k = near(x => x.id === t.id); return k >= 0 ? k : near(x => sameT(x, t)); };
 const qNext = t => { const i = qIdx(t); return i < 0 ? [] : Q.items.slice(i + 1, i + 60).filter(x => !isDead(x)).slice(0, 20); };
+const qFrom = i => Math.max(0, Math.min(i - 30, Q.items.length - 100)); // početak komada od 100 koji dobije Spotify; kraća lista ide cijela
 function bodyFor(t, c) {
   let i = qIdx(t);
   // Lajkane iz Spotifyja su kontekst koji API ne zna uvijek pustiti od određene pjesme, pa uzmi našu spremljenu listu
   if (i < 0 && /:collection$/.test(c || '')) { const k = (likedMem || []).findIndex(x => sameT(x, t)); if (k >= 0) { setQ(null, likedMem, k); i = qIdx(t); } }
   // offset po uri-ju uvijek pogodi prvu od duplih, pa takvu listu pošalji kao popis
-  if (i >= 0 && (!Q.ctx || Q.items.filter(x => x.uri === Q.items[i].uri).length > 1)) { const a = Math.max(0, i - 30), it = Q.items[i], l = Q.items.slice(a, a + 100).filter(x => x === it || !isDead(x)); return { uris: l.map(x => x.uri), offset: { position: l.indexOf(it) } }; }
+  if (i >= 0 && (!Q.ctx || Q.items.filter(x => x.uri === Q.items[i].uri).length > 1)) { const a = qFrom(i), it = Q.items[i], l = Q.items.slice(a, a + 100).filter(x => x === it || !isDead(x)); return { uris: l.map(x => x.uri), offset: { position: l.indexOf(it) } }; }
   if (i >= 0) return { context_uri: Q.ctx, offset: { uri: Q.items[i].uri } };
   return c ? { context_uri: c, offset: { uri: t.uri } } : { uris: [t.uri, ...qRest().map(x => x.uri)] };
 }
 async function sendPlay(b) {
+  repOk = false;
   player?.clear?.();
   const put = () => sp(`/me/player/play?device_id=${LK.away?.id || deviceId}`, { method: 'PUT', body: JSON.stringify(b) });
   try { await put(); } catch (e) { if (/404|NO_ACTIVE_DEVICE|not found/i.test(e.message) && player?.ensure && await player.ensure()) await put(); else throw e; }
@@ -269,6 +309,7 @@ async function playIn(t, c, pos = 0) {
 
 function loadRemote() {
   const pc = !spApp, on = {}, emit = s => player === self && (on.player_state_changed || []).forEach(f => f(s)); // na PC-u isti player vodi Spotify koji svira drugdje
+  if (!pc) repOk = true; // Spotify app sam pamti repeat
   let polled = 0; // kad je zadnji put nešto stvarno sviralo
   let next = [], lastId = null, lastItem = null, key = '', busy = 0, back = false, want = null, ctxUri = null, lastCtx = null, seeded = false, nextOk = false, tries = 0, target = null, chain = Promise.resolve(), fromQ = null, hush = 0, seekAt = 0; // back: prevs je već ažuriran optimistički
   // prethodne pjesme {t, c: kontekst} za instant "prev": prev pušta baš tu pjesmu, pa ekran i Spotify uvijek kažu isto
@@ -279,8 +320,8 @@ function loadRemote() {
   const posNow = () => state ? state.position + (state.paused ? 0 : Date.now() - state.at) : 0;
   // skoči na točno određenu pjesmu: ekran odmah, Spotify u pozadini (preskoči ako je u međuvremenu odabrana druga)
   function jump(t, c, nx, pos = 0, body) {
-    hush = 0; back = true; nextOk = false; tries = 0; target = t; ctxUri = qIdx(t) >= 0 ? Q.ctx : c || null; const w = want = { t, until: Date.now() + 8000, sent: Infinity, first: qIdx(t) > 0 && !body && Q.items[Q.ctx ? 0 : Math.max(0, qIdx(t) - 30)] };
-    emit({ shuffle: false, repeat_mode: 0, ...state, paused: false, position: pos, duration: t.duration_ms, track_window: { current_track: t, next_tracks: nx } });
+    hush = 0; back = true; nextOk = false; tries = 0; target = t; ctxUri = qIdx(t) >= 0 ? Q.ctx : c || null; const w = want = { t, until: Date.now() + 8000, sent: Infinity, first: qIdx(t) > 0 && !body && Q.items[Q.ctx ? 0 : qFrom(qIdx(t))] };
+    emit({ shuffle: false, repeat_mode: REP, ...state, paused: false, position: pos, duration: t.duration_ms, track_window: { current_track: t, next_tracks: nx } });
     return serial(async () => { if (target !== t) return; w.sent = Date.now(); await (body ? sendPlay(body).catch(e => toast(e.message, 'err')) : playIn(t, c, pos)); w.until = Date.now() + 4000; [400, 1500].forEach(ms => setTimeout(poll, ms)); });
   }
   // want = optimistički cilj (pjesma/shuffle/repeat): dok Spotify ne potvrdi, poll ne smije vratiti staro stanje na ekran
@@ -340,6 +381,7 @@ function loadRemote() {
       const l = (r?.queue || []).filter(x => x?.type !== 'episode');
       nextOk = sameT(r?.currently_playing, j.item) && !!l[0] && !sameT(l[0], j.item);
       next = nextOk && !offList(j.item, l[0], s.shuffle) ? l : s.shuffle ? [] : qNext(j.item); }
+    s.repeat_mode = repReal(s.repeat_mode, s.paused);
     s.track_window = { current_track: j.item, next_tracks: next };
     const k = [j.item.id, s.paused, s.shuffle, s.repeat_mode, next[0]?.id].join();
     const drift = state && Math.abs(state.position + (state.paused ? 0 : Date.now() - state.at) - s.position) > 2000;
@@ -401,7 +443,7 @@ function loadRemote() {
     // tap na pjesmu: cijela aplikacija (traka, Now playing, otok) odmah pokazuje novu pjesmu, poll je ne vraća na staru
     play(t, c, pos, oldQ) { if (state?.track_window?.current_track) pushPrev(state.track_window.current_track, ctxUri, oldQ); return jump(t, c, state?.shuffle ? [] : qNext(t), pos); },
     show(t, nx = [], pos = 0) { if (!t) return; if (state?.track_window?.current_track) pushPrev(state.track_window.current_track, ctxUri); hush = 0; back = true; nextOk = false; target = t; want = { t, until: Date.now() + 6000 };
-      emit({ shuffle: false, repeat_mode: 0, ...state, paused: false, position: pos, duration: t.duration_ms, track_window: { current_track: t, next_tracks: nx.slice(0, 3) } }); },
+      emit({ shuffle: false, repeat_mode: REP, ...state, paused: false, position: pos, duration: t.duration_ms, track_window: { current_track: t, next_tracks: nx.slice(0, 3) } }); },
     mode(m) { if (!state) return; if (m.shuffle !== undefined) { nextOk = false; tries = 0; } want = { ...want && Date.now() < want.until && want, ...m.shuffle !== undefined && { shuffle: m.shuffle }, ...m.repeat_mode !== undefined && { repeat: m.repeat_mode }, until: Date.now() + 5000 };
       emit({ ...state, position: state.position + (state.paused ? 0 : Date.now() - state.at), ...m });
       return cmd(m.shuffle !== undefined ? `/shuffle?state=${m.shuffle}` : `/repeat?state=${['off', 'context', 'track'][m.repeat_mode]}`, 'PUT'); },
@@ -437,18 +479,37 @@ function saveLast() {
   if (LK.rem) return;
   if (window.NWBG && !SCP.on && !keepOn() && spApp) return; // u pozadini ne znamo što Spotify svira
   const t = curTrack(); if (!t || t.nw) return; const play = !curPaused(), same = lastPlay?.t.id === t.id; if (!play && !same) return;
-  lastPlay = { t: { ...slimT(t), sc: t.sc, url: t.url }, c: Q?.ctx || player?.context?.() || null, pos: curPos(), at: play ? Date.now() : lastPlay.at, mix: MIX.active ? { id: MIX.id, i: MIX.i } : null };
+  if (!play) lastPlay.pos = curPos(); // lista ostaje ona iz koje je svirala, i kad je došla do kraja
+  else {
+    const known = !SCP.on && knownQ(t), l = lastList(t, known), j = l ? JSON.stringify({ ...cutQ(l), id: t.id }) : ''; if (known && !same && Q.items.length > 400) keepQ(Q);
+    if (j !== saveLast.j) try { saveLast.j = j; localStorage.nw_lastq = j; } catch { localStorage.removeItem('nw_lastq'); }
+    lastPlay = { t: { ...slimT(t), sc: t.sc, url: t.url }, c: known ? Q.ctx : realCtx(player?.context?.()), pos: curPos(), at: Date.now(), mix: MIX.active && !RET ? { id: MIX.id, i: MIX.i } : null };
+  }
+  lastTrack = lastPlay.t;
   try { localStorage.nw_last = JSON.stringify(lastPlay); } catch {}
+}
+const qItem = t => t.sc ? { src: 'sc', url: t.url, title: t.name, user: t.artists[0].name, art: t.album.images[0]?.url } : spItem(t);
+// Lista koju ne pamte ni Q ni spremljena playlista: dodane pjesme, ostatak reda, SoundCloud popis, nešto pušteno iz Spotifyja (q)
+function lastList(t, known) {
+  if (RET) return { items: [qItem(t), ...UQ, ...RET.list], i: 0 };
+  if (MIX.active) return MIX.id === 'queue' ? { items: QMIX.items, i: MIX.i } : null;
+  if (SCP.on) { const [l, i] = scOrd(); return i >= 0 && l !== SCP.list ? { items: l, i, sc: true } : null; }
+  const l = known ? [] : nextT().filter(x => !sameT(x, t)); return l.length ? { items: [t, ...l].map(slimT), i: 0, q: true } : null;
 }
 setInterval(saveLast, 5000);
 async function playLast() {
-  const L = lastPlay?.t.id === lastTrack.id ? lastPlay : { t: lastTrack, c: lastTrack._c, pos: 0 };
-  if (L.mix && mixGet(L.mix.id)?.items[L.mix.i]) return mixGo(L.mix.id, L.mix.i);
-  if (L.t.sc) return scPlay(L.t.url);
+  const L = lastPlay?.t.id === lastTrack.id ? lastPlay : { t: lastTrack, c: lastTrack._c, pos: 0 }, at = L.pos > 5000 && L.pos < (L.t.duration_ms || 0) - 10000 ? L.pos : 0;
+  let l = null; if (L === lastPlay) try { l = JSON.parse(localStorage.nw_lastq || 'null'); } catch {}
+  if (l?.id !== L.t.id) l = null;
+  let mix = L.mix; if (l && !l.q && !l.sc) { QMIX = { id: 'queue', items: l.items }; mix = { id: 'queue', i: l.i }; }
+  if (mix) { const its = mixGet(mix.id)?.items || [], same = x => !!x && (L.t.sc ? x.url === L.t.url : x.uri === L.t.uri), i = same(its[mix.i]) || L.t.sc && its[mix.i]?.src === 'sc' ? mix.i : its.findIndex(same);
+    if (i >= 0) return mixGo(mix.id, i, 1, at); }
+  if (L.t.sc) { if (l?.sc) SCP.ord = l.items; return scPlay(L.t.url, null, at); }
   if (!(await needDev())) return;
-  if (L.c && Q && Q.ctx !== L.c) keepQ(null);
-  if (qIdx(L.t) < 0 && !L.c) { const k = (likedMem || []).findIndex(x => sameT(x, L.t)); if (k >= 0) setQ(null, likedMem, k); } // lista nepoznata, ali pjesma je u Lajkanima
-  return startIn(L.t, L.c, L.pos > 5000 && L.pos < (L.t.duration_ms || 0) - 10000 ? L.pos : 0);
+  let c = realCtx(L.c);
+  if (l?.q) keepQ({ ctx: c, items: l.items, i: l.i }); else if (c && Q && Q.ctx !== c) keepQ(null);
+  if (/:collection$/.test(c || '') || !c && qIdx(L.t) < 0) { const k = (likedMem || []).findIndex(x => sameT(x, L.t)); if (k >= 0) { setQ(null, likedMem, k); c = null; } } // lista nepoznata, ali pjesma je u Lajkanima
+  return startIn(L.t, c, at);
 }
 
 // ---------- Now playing ----------
@@ -475,15 +536,19 @@ function paintNext() {
   const n = nextUp(); $('#upnext').classList.toggle('hidden', !n); if (!n) return;
   $('#unArt').src = n.art || ''; $('#unTitle').textContent = n.title; $('#unArtist').textContent = n.user;
 }
+function paintModes() {
+  const n = rep(), k = n + '|' + !!state?.shuffle; if (paintModes.k === k) return; paintModes.k = k;
+  $('#shuffle').classList.toggle('on', !!state?.shuffle);
+  $('#repeat').classList.toggle('on', !!n);
+  $('#repeat').innerHTML = IC.repeat + (n === 2 ? '<b class="one">1</b>' : '');
+  $('#repeat').title = T(['Repeat off', 'Repeat all', 'Repeat one'][n]); $('#shuffle').title = T(state?.shuffle ? 'Shuffle on' : 'Shuffle off');
+  for (const [m, d] of [['#npvShuf', '#shuffle'], ['#npvRep', '#repeat']]) { $(m).innerHTML = $(d).innerHTML; $(m).classList.toggle('on', $(d).classList.contains('on')); }
+}
 function renderNow() {
   if (SCP.on) return scPaint(); // dok svira SoundCloud, Spotify događaji ne smiju vratiti staru pjesmu u traku
   const t = state?.track_window?.current_track;
   $('#play').innerHTML = state && !state.paused ? IC.pause : IC.play;
-  $('#shuffle').classList.toggle('on', !!state?.shuffle);
-  $('#repeat').classList.toggle('on', !!state?.repeat_mode);
-  $('#repeat').innerHTML = IC.repeat + (state?.repeat_mode === 2 ? '<b class="one">1</b>' : '');
-  $('#repeat').title = T(['Repeat off', 'Repeat all', 'Repeat one'][state?.repeat_mode || 0]); $('#shuffle').title = T(state?.shuffle ? 'Shuffle on' : 'Shuffle off');
-  for (const [m, d] of [['#npvShuf', '#shuffle'], ['#npvRep', '#repeat']]) { $(m).innerHTML = $(d).innerHTML; $(m).classList.toggle('on', $(d).classList.contains('on')); }
+  paintModes();
   $('#npInfo').disabled = !t;
   paintNext();
   paintMini(); presence();
@@ -909,7 +974,7 @@ function act(a) {
   if (k === 'mixplay') { const [id, i] = v.split(':'); return mixGo(id, +i || 0); }
   if (k === 'mixmore') { const [id, i] = v.split(':'); return mixItemMenu(id, +i); }
   if (k === 'mixdel') { const [id, i] = v.split(':'), m = mixGet(id); m.items.splice(+i, 1); mixSave(); return mixView(id); }
-  if (k === 'scdel') { SCP.list = SCP.list.filter(x => x.url !== v); scSave(); return scView(); }
+  if (k === 'scdel') { SCP.list = SCP.list.filter(x => x.url !== v); linkDel[v] = Date.now(); localStorage.nw_del = JSON.stringify(linkDel); scSave(); linkSc(); cloudSoon(); return scView(); }
   if (k === 'track') { const [list, i] = v.split(':'), l = homeTracks[list]; if (SCP.on) scStop(); return needDev().then(d => { if (!d) return; const old = Q; setQ(null, l, +i); return startIn(l[+i], null, 0, old); }); }
   if (k === 'playall') return ctx && !tracks.length ? playUris({ context_uri: ctx }) : tracks.length && (ok => ok.length ? playTrack(ok[state?.shuffle ? Math.random() * ok.length | 0 : 0]) : deadToast())(tracks.map((t, i) => i).filter(i => !isDead(tracks[i])));
 }
@@ -1055,7 +1120,7 @@ function openSettings(msg) {
 $('#settings').addEventListener('close', () => {
   if ($('#settings').returnValue !== 'save') return;
   const changed = cfg.clientId !== $('#cid').value.trim();
-  const dkOld = cfg.dkKey; cfg.clientId = $('#cid').value.trim(); cfg.dkKey = $('#dkey').value.trim();
+  const dkOld = cfg.dkKey; cfg.clientId = $('#cid').value.trim(); cfg.dkKey = $('#dkey').value.trim(); if (cfg.dkKey !== (dkOld || '')) { cfg.dkAt = Date.now(); linkDk(); cloudSoon(); }
   if (cfg.discordId && !$('#dcid').value.trim()) fetch('/discord', { method: 'POST', body: JSON.stringify({ client_id: cfg.discordId, clear: true }) }).catch(() => {});
   cfg.discordId = $('#dcid').value.trim(); lastPresence = ''; cfg.sc = $('#scOn').checked; cfg.scGain = +$('#scGain').value; cfg.viz = $('#vizOn').checked; cfg.xfade = +$('#xfade').value; scNav(); const su = $('#scUser').value.trim(); if (su !== (cfg.scUser || '')) { cfg.scUser = su; setTimeout(() => scSync(true), 300); }
   if (cfg.aiKey !== $('#aikey').value.trim() || cfg.aiModel !== $('#aimodel').value.trim()) { cfg.aiKey = $('#aikey').value.trim(); cfg.aiModel = $('#aimodel').value.trim(); lyr.id = null; if (npOpen()) openNp(); }
@@ -1126,6 +1191,7 @@ async function openNp(e) {
   const fly = narrow() && $('#npv').classList.contains('hidden');
   $('#npv').classList.remove('hidden');
   $('#npvArt').src = t.album.images[0]?.url || ''; $('#npvTitle').textContent = t.name; $('#npvArtist').textContent = t.artists.map(a => a.name).join(', ');
+  { const s = $('#npv').style, u = t.album.images[0]?.url; s.setProperty('--cov', u ? `url("${u.replace(/"/g, '%22')}")` : 'none'); const n = [...t.name].length || 1; s.setProperty('--n', n); $('#npvTitle').classList.toggle('long', n > 20); } // PC kartica s naslovom: pozadina i veličina slova
   $('#npvCap').textContent = `${t.artists.map(a => a.name).join(' x ')} · ${t.name}`.toUpperCase();
   paintBg(t); $('#isArt').src = t.album.images.at(-1)?.url || '';
   $('#isTitle').textContent = t.name; if (!lyr.busy) $('#isArtist').textContent = t.artists.map(a => a.name).join(', ');
@@ -1255,6 +1321,7 @@ const AI_SCHEMA = { type: 'object', additionalProperties: false, required: ['lan
     value: { type: 'string' }, unit: { type: 'string' }, sub: { type: 'string' }, bubbles: { type: 'array', items: { type: 'string' } },
     notify_title: { type: 'string' }, notify_text: { type: 'string' }, island: { type: 'string' } } } } } };
 // AI ide na službeni DeepSeek preko Nightwave.exe ili APK-a (/ai/openai), koji dodaju ugrađeni ključ. Ključ koji počinje sa sk-ant ide na Anthropic.
+// Mobitel troši AI samo kad vlasnik sam traži playlistu ili mix (0.28.1), nikad za tekst pjesme.
 // Dnevni limit je 5 centi ukupno: 4 za PC i 1 za mobitel, pa vrijedi i kad uređaji nisu povezani. Trošak se računa iz usage u odgovoru.
 const AI_CAP = window.NWAndroid ? .01 : .04;
 function aiSpent(add = 0) {
@@ -1293,6 +1360,7 @@ function aiParse(text, schema) {
   return o;
 }
 async function aiAnalyze(t, lines) {
+  if (window.NWAndroid) throw new Error('AI: PC only'); // tekst na mobitelu ne smije trošiti API
   const key = cfg.aiKey || '', user = `Song: ${t.name} by ${t.artists.map(a => a.name).join(', ')}\n\nLyrics (index: line):\n${lines.map((l, i) => `${i}: ${l.txt}`).join('\n')}`;
   let out;
   if (key.startsWith('sk-ant')) {
@@ -1582,6 +1650,13 @@ $('#list').addEventListener('change', e => { if (e.target.matches('.sortsel')) s
 $('#list').oncontextmenu = e => { const p = e.target.closest('.card2[data-k]'); if (p) { e.preventDefault(); return plMenu(p.dataset.k, e.clientX, e.clientY); } const r = e.target.closest('.tr'); if (r) { e.preventDefault(); trackMenu(+r.dataset.i, e.clientX, e.clientY); } };
 $('#playlists').oncontextmenu = e => { const b = e.target.closest('[data-pl]'); if (!b) return; e.preventDefault(); plMenu(b.dataset.pl, e.clientX, e.clientY); };
 document.addEventListener('click', e => { if (!e.target.closest('#menu,[data-more]')) hideMenu(); });
+// Mobitel: dodir pokraj otvorenog izbornika ili ladice samo ih zatvara, ono ispod ga ne smije dobiti. isTrusted: stavke izbornika same zovu .click() na gumbima izvan njega.
+for (const k of ['touchstart', 'pointerdown', 'mousedown', 'click']) addEventListener(k, e => {
+  if (!e.isTrusted || !narrow()) return;
+  const m = !$('#menu').classList.contains('hidden'), o = m ? $('#menu') : $('#app').matches('.noside,.intro') ? null : document.querySelector('.side');
+  if (!o || o.contains(e.target) || e.target.closest?.('dialog')) return;
+  e.stopPropagation(); if (k === 'mousedown' || k === 'click') e.preventDefault(); if (k === 'click') m ? hideMenu() : setSide(false);
+}, { capture: true, passive: k === 'touchstart' });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') hideMenu(); });
 $('#newPl').onclick = e => { e.stopPropagation(); plAddMenu(e.clientX, e.clientY); };
 $('#npLike').onclick = () => curId && toggleLike(curId);
@@ -1595,10 +1670,12 @@ const restart = () => { if (RET) RET.seen = false; if (SCP.on) { SCP.w.seekTo(0)
 const goNext = () => SCP.on || keepOn() ? scStep(1) : player?.nextTrack();
 $('#prev').onclick = () => turn(-1); $('#next').onclick = () => turn(1);
 // shuffle/repeat: gumb se upali odmah, ne tek kad Spotify javi novo stanje
-const setMode = m => { if (!state) return; if (player?.mode) return player.mode(m); state = { ...state, ...m }; renderNow();
+const setMode = m => {
+  if (m.repeat_mode !== undefined && !LK.rem && !LK.away) { setRep(m.repeat_mode); paintModes(); if (SCP.on || !state) { repAt = 0; return; } } // Spotify ga dobije čim zasvira
+  if (!state) return; if (player?.mode) return player.mode(m); state = { ...state, ...m }; renderNow();
   sp(m.shuffle !== undefined ? `/me/player/shuffle?state=${m.shuffle}&device_id=${deviceId}` : `/me/player/repeat?state=${['off', 'context', 'track'][m.repeat_mode]}&device_id=${deviceId}`, { method: 'PUT' }).catch(e => toast(e.message, 'err')); };
 $('#shuffle').onclick = () => setMode({ shuffle: !state?.shuffle });
-$('#repeat').onclick = () => setMode({ repeat_mode: ((state?.repeat_mode || 0) + 1) % 3 });
+$('#repeat').onclick = () => setMode({ repeat_mode: (rep() + 1) % 3 });
 $('#seek').oninput = () => { seeking = true; const D = SCP.on ? SCP.dur : state?.duration; if (D) $('#pos').textContent = fmt($('#seek').value / 1000 * D); };
 $('#seek').onchange = () => { seeking = false; if (SCP.on) return SCP.w.seekTo(Math.round($('#seek').value / 1000 * SCP.dur)); state && player?.seek(Math.round($('#seek').value / 1000 * state.duration)); };
 $('#vol').oninput = e => { putVol(+e.target.value); if (!LK.rem && !LK.away) localStorage.nw_vol = e.target.value; };
@@ -1743,7 +1820,6 @@ setTimeout(() => { $('#app').classList.remove('intro'); setSide(!narrow()); }, 1
   tabs.onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; const v = b.dataset.tab;
     v === 'menu' ? setSide(true) : (setSide(false), show(v, document.querySelector(`.nav[data-view=${v}]`) || null)); };
   document.querySelector('.side').addEventListener('click', e => { if (narrow() && e.target.closest('[data-view],[data-pl],#openSettings')) setSide(false); });
-  $('#app').addEventListener('click', e => { if (narrow() && !$('#app').classList.contains('noside') && !e.target.closest('.side,.tabs,#sideOpen')) setSide(false); });
 }
 // Tipka Natrag na Androidu: zatvori ono što je otvoreno, inače idi na Početnu; false = app ide u pozadinu.
 window.nwBack = () => {
@@ -1773,7 +1849,7 @@ function scPaint() {
   $('#npArt').src = scArt(c.art); $('#npTitle').textContent = c.title; $('#npArtist').textContent = c.user;
   if (npOpen()) lyr.id !== 'sc:' + c.url ? openNp() : paintNp();
   if ('mediaSession' in navigator && navigator.mediaSession.metadata?.title !== c.title) navigator.mediaSession.metadata = new MediaMetadata({ title: c.title, artist: c.user, artwork: c.art ? [{ src: scArt(c.art) }] : [] });
-  $('#npLike').classList.add('hidden'); $('#npInfo').disabled = true;
+  $('#npLike').classList.add('hidden'); $('#npInfo').disabled = true; paintModes();
   $('#play').innerHTML = SCP.playing ? IC.pause : IC.play;
   $('#dur').textContent = fmt(SCP.dur); if (!seeking) { $('#pos').textContent = fmt(SCP.pos); $('#seek').value = SCP.dur ? SCP.pos / SCP.dur * 1000 : 0; $('.bar').style.setProperty('--p', $('#seek').value / 10 + '%'); }
 }
@@ -1799,23 +1875,23 @@ function scWidget(W, url, auto) {
     SCP.w.bind(E.PLAY, () => { if (LK.rem) return SCP.w.pause(); if (SCP.at) { SCP.w.seekTo(SCP.at); SCP.at = 0; } SCP.w.setVolume(scVol()); SCP.playing = true; SCP.load = false; if (state && !state.paused) player?.pause(); SCP.on = true; scPaint(); });
     SCP.w.bind(E.PAUSE, () => { SCP.playing = false; scPaint(); });
     SCP.w.bind(E.PLAY_PROGRESS, e => { SCP.pos = e.currentPosition; const t = performance.now(); if (t - (SCP.pt || 0) > 250) { SCP.pt = t; scPaint(); } }); // widget javlja ~30x/s, traci treba 4x/s
-    SCP.w.bind(E.FINISH, () => scStep(1)); // unutar Nightwave playliste scStep ide na iduću stavku playliste
+    SCP.w.bind(E.FINISH, () => REP === 2 && !LK.rem ? scPlay(SCP.url, SCP.cur) : scStep(1)); // unutar Nightwave playliste scStep ide na iduću stavku playliste
   } else SCP.w.load(url, { auto_play: auto, visual: false, callback: scReady });
 }
 function scReady() {
   if (SCP.imp) { const f = SCP.imp; SCP.imp = null; return setTimeout(f, 400); }
   SCP.w.setVolume(scVol()); SCP.w.play();
   SCP.w.getCurrentSound(s => { if (!s) return;
-    SCP.cur = { url: s.permalink_url || SCP.url, title: s.title, user: s.user?.username || '', art: s.artwork_url || s.user?.avatar_url || '' }; SCP.dur = s.duration || 0; if (!SCP.at) SCP.pos = 0;
-    SCP.list = [SCP.cur, ...SCP.list.filter(x => x.url !== SCP.cur.url)]; scSave(); statPlay('sc', SCP.cur.url, SCP.cur.title, SCP.cur.user);
+    SCP.cur = { url: s.permalink_url || SCP.url, title: s.title, user: s.user?.username || '', art: s.artwork_url || s.user?.avatar_url || '', t: Date.now() }; SCP.dur = s.duration || 0; if (!SCP.at) SCP.pos = 0;
+    SCP.list = [SCP.cur, ...SCP.list.filter(x => x.url !== SCP.cur.url)]; scSave(); linkSc(); statPlay('sc', SCP.cur.url, SCP.cur.title, SCP.cur.user);
     const mi = MIX.active && mixGet(MIX.id)?.items[MIX.i]; if (mi?.src === 'sc' && mi.url === SCP.url && !mi.user) { Object.assign(mi, { title: SCP.cur.title, user: SCP.cur.user, art: SCP.cur.art }); mixSave(); } scPaint(); if (view === 'sc') scView(); });
 }
 const scOrd = () => { const at = l => (l || []).findIndex(x => x.url === SCP.url || x.url === SCP.cur?.url), k = at(SCP.ord); return k >= 0 ? [SCP.ord, k] : [SCP.list, at(SCP.list)]; }; // redoslijed s ekrana, ne povijest slušanja
 function scStep(d) { if (d > 0 && advance()) return; if (d < 0 && RET) { const f = RET.still ? RET.back : RET.prev; if (f) { RET = null; return f(); } }
-  if (MIX.active) return mixGo(MIX.id, MIX.i + d, d); const [l, i] = scOrd(), n = i >= 0 && l[i + d]; if (n) scPlay(n.url); else { SCP.playing = false; scPaint(); } }
+  if (MIX.active) return mixGo(MIX.id, MIX.i + d, d); const [l, i] = scOrd(), n = i >= 0 && (l[i + d] || d > 0 && REP === 1 && l[0]); if (n) scPlay(n.url); else { SCP.playing = false; scPaint(); } }
 // ---------- Red čekanja (0.12.0) ----------
 // Red vodi Nightwave (UQ): Spotify ne može pustiti SoundCloud pjesmu niti maknuti pjesmu iz svog reda.
-// RET = kamo se vratiti kad se UQ isprazni: { prev, next, list, cur, still: svira još pjesma od koje je krenulo, back: prava prethodna }.
+// RET = kamo se vratiti kad se UQ isprazni: { prev, next, list, cur, still: svira još pjesma od koje je krenulo, back: prava prethodna, first: početak liste kad se vrti u krug }.
 let UQ = [], RET = null;
 function keepOn() { return MIX.active || UQ.length > 0 || !!RET; } // Nightwave vodi redoslijed, pa mora raditi i u pozadini
 const asTrack = x => ({ id: x.id || x.uri.split(':')[2], uri: x.uri, name: x.title, duration_ms: x.dur || 0, artists: [{ name: x.user || '' }], album: { name: '', images: x.art ? [{ url: x.art }] : [] } });
@@ -1826,29 +1902,31 @@ function addQ(x) {
   if (UQ.length && !curTrack()) advance(); // ništa ne svira: kreni odmah
   paintNext(); paintQ(true);
 }
-function takeover() { return !!(UQ.length || RET); } // na kraju ove Spotify pjesme ide naš red, ne Spotifyjeva iduća
+function takeover() { return REP !== 2 && !!(UQ.length || RET); } // na kraju ove Spotify pjesme ide naš red, ne Spotifyjeva iduća
 const nextT = () => player?.more?.() || state?.track_window?.next_tracks || [];
 function retNow() {
   if (MIX.active) { const { id, i } = MIX, m = mixGet(id), its = m?.items || [], go = k => () => { if (id === 'queue') QMIX = m; mixGo(id, k); };
-    return { prev: go(i), next: its[i + 1] && go(i + 1), list: its.slice(i + 1), cur: its[i], back: go(Math.max(0, i - 1)) }; }
+    return { prev: go(i), next: its[i + 1] && go(i + 1), list: its.slice(i + 1), cur: its[i], back: go(Math.max(0, i - 1)), first: m?.first || go(0) }; }
   if (SCP.on) { const [l, i] = scOrd(), u = SCP.url, rest = l.slice(i + 1).map(x => ({ src: 'sc', ...x }));
-    return { prev: () => scPlay(u), next: rest[0] && (() => scPlay(rest[0].url)), list: rest, cur: { src: 'sc', ...SCP.cur, url: u }, back: () => l[i - 1] && scPlay(l[i - 1].url) }; }
+    return { prev: () => scPlay(u), next: rest[0] && (() => scPlay(rest[0].url)), list: rest, cur: { src: 'sc', ...SCP.cur, url: u }, back: () => l[i - 1] && scPlay(l[i - 1].url), first: l[0] && (() => scPlay(l[0].url)) }; }
   const w = state?.track_window, cur = w?.current_track, nx = nextT().filter(t => !isDead(t)), q = Q, c = player?.context?.() || q?.ctx, go = t => () => { if (q) keepQ(q); startIn(t, c, 0, q); };
   const have = new Set([cur, ...nx].map(t => t?.id)), more = !q ? [] : state?.shuffle ? q.items.filter(t => !have.has(t.id)).sort(() => Math.random() - .5) : q.items.slice(qIdx(nx.at(-1) || cur) + 1); // Spotify javlja samo idućih 20
-  return { prev: cur && go(cur), next: nx[0] && go(nx[0]), list: [...nx, ...more].filter(t => !isDead(t)).map(spItem), cur: cur && spItem(cur), back: () => player.previousTrack() };
+  const top = cur && knownQ(cur) && q.items.find(t => !isDead(t)), cx = realCtx(c);
+  return { first: top ? go(top) : cx && (() => playUris({ context_uri: cx })), prev: cur && go(cur), next: nx[0] && go(nx[0]), list: [...nx, ...more].filter(t => !isDead(t)).map(spItem), cur: cur && spItem(cur), back: () => player.previousTrack() };
 }
 // ostatak liste nakon što je iz njega nešto maknuto svira kao privremena Nightwave playlista
 let QMIX = null;
-function playRest(list, cur) { RET = null; QMIX = { id: 'queue', items: cur ? [cur, ...list] : list }; mixGo('queue', cur ? 1 : 0); }
+function playRest(list, cur, first) { RET = null; QMIX = { id: 'queue', items: cur ? [cur, ...list] : list, first }; mixGo('queue', cur ? 1 : 0); }
 function qDrop(k, x) {
   if (LK.rem) return linkCmd('qdrop', { q: k, x });
   if (k[0] === 'u') UQ = UQ.filter(z => z !== x);
   else { const R = RET || { ...retNow(), still: true }, id = z => z.uri || z.url, list = [...R.list]; let i = +k.slice(1); if (!list[i] || id(list[i]) !== id(x)) i = list.findIndex(z => id(z) === id(x));
-    if (i < 0) return; list.splice(i, 1); MIX.active = false; RET = { ...R, own: true, list, next: list.length ? () => playRest(list, R.cur) : null }; }
+    if (i < 0) return; list.splice(i, 1); MIX.active = false; RET = { ...R, own: true, list, next: list.length ? () => playRest(list, R.cur, R.first) : null }; }
   toast(T('Removed from queue') + ' ✓', 'ok', x); paintNext(); paintQ(true); syncHold();
 }
 function advance() {
   if (!UQ.length) { if (!RET) return false;
+    if (!RET.next && REP === 1 && RET.first) { const f = RET.first; RET = null; f(); return true; }
     if (!RET.next) { if (SCP.on) { SCP.playing = false; scPaint(); } else if (state && !state.paused && curPos() > curDur() - 15000) player?.pause(); return true; } // kraj reda: ne puštaj dalje ono što je maknuto
     const f = RET.next; RET = null; f(); return true; }
   if (!RET) RET = retNow();
@@ -1866,7 +1944,11 @@ window.nwEnd = name => { if (!SCP.on && takeover() && curTrack()?.name === name)
 // Spotify nam ne javi kraj pjesme, pa kad je na zadnjih 0,7 s (ili je već stao) prebacimo na ono što je u našem redu
 setInterval(() => {
   syncHold();
-  if (SCP.on || !takeover() || !state) return; const pos = curPos();
+  if (SCP.on || !state) return; const pos = curPos();
+  // zadnja pjesma komada koji Spotify ima: iduću (ili prvu, kad se playlista vrti u krug) pušta Nightwave
+  if (MIX.active && MIX.run && REP !== 2 && !takeover() && !LK.rem && !LK.away && !state.paused && !state.shuffle && state.duration > 0 && pos >= state.duration - 700 && MIX.i === MIX.start + MIX.run.length - 1
+    && state.track_window?.current_track?.uri === MIX.run.at(-1) && (REP === 1 || mixGet(MIX.id)?.items[MIX.i + 1])) return mixGo(MIX.id, MIX.i + 1);
+  if (!takeover()) return;
   if (pos > 3000 && RET) RET.seen = true;
   if (!state.paused && state.duration > 0 && pos >= state.duration - 700 || state.paused && state.position === 0 && RET?.seen) advance();
 }, 300);
@@ -1884,7 +1966,7 @@ function qPlay(k) {
   if (k[0] === 'u') { UQ.splice(0, i); return advance(); }
   if (k[0] === 'm') return mixGo(MIX.id, MIX.i + 1 + i);
   if (k[0] === 's') return scPlay(it.x.url);
-  if (k[0] === 'r') { UQ = []; if (RET.own && i) return playRest(RET.list.slice(i), RET.cur); if (i === 0 || it.x.src === 'sc' && !it.x.uri) { const f = i === 0 ? RET.next : () => scPlay(it.x.url); RET = null; return f(); } RET = null; return startIn(asTrack(it.x), Q?.ctx, 0); }
+  if (k[0] === 'r') { UQ = []; if (RET.own && i) return playRest(RET.list.slice(i), RET.cur, RET.first); if (i === 0 || it.x.src === 'sc' && !it.x.uri) { const f = i === 0 ? RET.next : () => scPlay(it.x.url); RET = null; return f(); } RET = null; return startIn(asTrack(it.x), Q?.ctx, 0); }
   const t = nextT()[i]; if (qIdx(t) >= 0 || !player?.nextTrack) return startIn(t, Q?.ctx, 0);
   for (let j = 0; j <= i; j++) player.nextTrack(); // pjesma iz Spotifyjevog reda: preskoči do nje, ostatak ostaje
 }
@@ -1990,7 +2072,7 @@ function mixGo(id, i, d = 1, pos = 0) {
   if (LK.rem) { const m = mixGet(id); return m && linkCmd('mix', { m, i, d }); }
   const m = mixGet(id); while (isDead(m?.items[i])) i += d; // preskoči ono što Spotify ne može
   if (i < 0) return; const it = m?.items[i];
-  if (!it) { MIX.active = false; return; }
+  if (!it) { if (d > 0 && REP === 1 && m?.items.some(x => !isDead(x))) return m.first ? (MIX.active = false, m.first()) : mixGo(id, 0); MIX.active = false; return; }
   checkDead(m.items.slice(i, i + 40));
   Object.assign(MIX, { active: true, id, i, start: i, run: null, started: false });
   if (it.src === 'sc') scPlay(it.url, null, pos);
@@ -2005,7 +2087,8 @@ function mixGo(id, i, d = 1, pos = 0) {
 }
 function mixWatch(s) {
   if (!MIX.active || !MIX.run || SCP.on || !s) return;
-  const u = s.track_window?.current_track?.uri, k = MIX.run.indexOf(u);
+  const u = s.track_window?.current_track?.uri, at = MIX.i - MIX.start, last = MIX.run.length - 1; let k = MIX.run.indexOf(u, at); if (k < 0) k = MIX.run.indexOf(u);
+  if (REP === 1 && last > 0 && at === last && k === 0 && !s.guess && !s.paused && !s.shuffle) return mixGo(MIX.id, MIX.i + 1); // Spotify je sam krenuo u krug po komadu playliste
   if (k >= 0 && MIX.i !== MIX.start + k) { MIX.i = MIX.start + k; paintNext(); if (view === 'mix:' + MIX.id) mixView(MIX.id); }
   if (!s.paused) MIX.started = true;
   // kraj niza: Spotify stane na zadnjoj pjesmi s pozicijom 0
@@ -2067,7 +2150,8 @@ async function scSync(manual) {
   const ready = await Promise.race([new Promise(ok => w.bind(W.Widget.Events.READY, () => ok(1))), wait(25000)]);
   let list = []; if (ready) { await wait(1500); list = await Promise.race([new Promise(ok => w.getSounds(ok)), wait(5000)]) || []; }
   f.remove();
-  const got = list.filter(s => s?.permalink_url && s.title && s.user?.permalink?.toLowerCase() !== u.toLowerCase()) // widget uz lajkove vraća i tvoje vlastite uploade.map(s => ({ src: 'sc', url: s.permalink_url, title: s.title, user: s.user?.username || '', art: s.artwork_url || s.user?.avatar_url || '' }));
+  const got = list.filter(s => s?.permalink_url && s.title && s.user?.permalink?.toLowerCase() !== u.toLowerCase()) // widget uz lajkove vraća i tvoje vlastite uploade
+    .map(s => ({ src: 'sc', url: s.permalink_url, title: s.title, user: s.user?.username || '', art: s.artwork_url || s.user?.avatar_url || '' }));
   if (manual) { const ids = list.filter(s => s?.id && !s.permalink_url).map(s => ({ src: 'sc', url: 'https://api.soundcloud.com/tracks/' + s.id, title: '', user: '', art: '' }));
     if (ids.length) { toast(T('Importing…') + ` 0/${ids.length}`); await scFill(W, ids); got.push(...ids.filter(x => x.title && x.user)); } }
   if (!got.length) return manual && toast(T("Couldn't read your SoundCloud likes. Are they public?") + ` (${ready ? 'ok' : 'no reply'}, ${list.length})`, 'err');
@@ -2498,7 +2582,7 @@ function nwPush() {
   if (!t) { if (nwPush.k !== 'off') { nwPush.k = 'off'; A.mediaOff(); } return; }
   // učitavanje iduće pjesme se računa kao sviranje, inače bi Android usred prijelaza uspavao mobitel
   const play = SCP.on ? SCP.playing || !!SCP.load : !curPaused(), pos = curPos(), now = Date.now();
-  const sh = SCP.on || !state ? -1 : +!!state.shuffle, rp = state?.repeat_mode || 0; // -1: SoundCloud nema shuffle ni repeat, pa se gumbi ne pokazuju
+  const sh = SCP.on || !state ? -1 : +!!state.shuffle, rp = rep(); // -1: SoundCloud nema shuffle ni repeat, pa se gumbi ne pokazuju
   const k = [t.id, t.name, play, Math.round(curDur() / 1000), sh, rp].join('|'), want = (nwPush.pos || 0) + (play ? now - nwPush.at : 0);
   if (k === nwPush.k && Math.abs(pos - want) < 2500) return;
   Object.assign(nwPush, { k, pos, at: now });
@@ -2514,9 +2598,9 @@ window.nwCmd = (a, v) => {
   if (a === 'toggle') a = curPaused() ? 'play' : 'pause';
   SCP.on ? SCP.w?.[a]() : a === 'play' ? player?.resume() : player?.pause();
 };
-window.nwFg = on => { window.NWBG = !on; if (on) { player?.poll?.(); LK.said = false; } linkTick(); };
+window.nwFg = on => { window.NWBG = !on; if (on) { player?.poll?.(); LK.said = false; CL.wake(); } else if (CL.t) cloudSync(); linkTick(); };
 
-showLast(null); // donji player odmah pokaže zadnju pjesmu, bez čekanja Spotifyja
+paintModes(); showLast(null); // donji player odmah pokaže zadnju pjesmu, bez čekanja Spotifyja
 
 // ---------- PC ↔ mobitel (0.20.0) ----------
 // Kao Spotify Connect, ali i za SoundCloud, Nightwave playliste i red. Nightwave.exe i APK drže izravnu vezu preko kućnog Wi-Fi-ja
@@ -2558,7 +2642,7 @@ function linkLeave() {
 const anyTrack = t => ({ ...slimT(t), sc: t.sc, url: t.url });
 function linkPush() {
   const t = curTrack(); if (!t || !LK.ok) return; const q = upcoming(), pos = curPos(), paused = SCP.on ? !SCP.playing && !SCP.load : curPaused(), now = Date.now(); if (!linkPush.v || now - linkPush.vt > 900) { linkPush.v = linkVol(); linkPush.vt = now; }
-  const s = { t: anyTrack(t), paused, dur: curDur() || t.duration_ms || 0, sh: !SCP.on && !!state?.shuffle, rp: SCP.on ? 0 : state?.repeat_mode || 0, q, nx: nextUp() || null, pv: prevUp() || null, vol: linkPush.v, n: LK.got };
+  const s = { t: anyTrack(t), paused, dur: curDur() || t.duration_ms || 0, sh: !SCP.on && !!state?.shuffle, rp: rep(), q, nx: nextUp() || null, pv: prevUp() || null, vol: linkPush.v, n: LK.got };
   const sig = JSON.stringify(s), want = linkPush.p + (paused ? 0 : now - linkPush.t);
   if (sig === LK.sig && Math.abs(pos - want) < 1200 && now - linkPush.t < 10000) return;
   LK.sig = sig; linkPush.p = pos; linkPush.t = now; linkSend('snap', { ...s, pos });
@@ -2578,7 +2662,7 @@ const linkP = {
   seek(v) { linkEmit({ position: v }); linkCmd('seek', { v }); }, mode(m) { linkEmit(m); linkCmd('mode', { m }); },
   nextTrack() { const [t, ...l] = state?.track_window.next_tracks || []; if (t) linkEmit({ paused: false, position: 0, duration: t.duration_ms, track_window: { current_track: t, next_tracks: l } }); linkCmd('next'); },
   previousTrack() { linkCmd('prev'); }, peekPrev: () => null, context: () => null, more: () => state?.track_window.next_tracks || [],
-  play(t, c, pos = 0) { linkEmit({ paused: false, position: pos, duration: t.duration_ms, track_window: { current_track: t, next_tracks: [] } }); linkCmd('track', { t: anyTrack(t), c, v: pos, q: Q }); },
+  play(t, c, pos = 0) { linkEmit({ paused: false, position: pos, duration: t.duration_ms, track_window: { current_track: t, next_tracks: [] } }); linkCmd('track', { t: anyTrack(t), c, v: pos, q: cutQ(Q) }); },
   setVolume() {}, addListener() {}, disconnect() {},
 };
 // ---- naredbe s drugog uređaja
@@ -2606,8 +2690,8 @@ async function linkDo(m) {
 // ---- prebacivanje sviranja: cijela sesija (pjesma, mjesto, lista, red) ide na drugi uređaj
 function linkSess() {
   const t = curTrack(); if (!t) return null;
-  const s = { t: anyTrack(t), pos: curPos(), uq: UQ, q: Q, c: Q?.ctx || player?.context?.() || null };
-  if (RET) s.mix = { m: { items: [t.sc ? { src: 'sc', url: t.url, title: t.name, user: t.artists[0].name, art: t.album.images[0]?.url } : spItem(t), ...RET.list] }, i: 0 };
+  const s = { t: anyTrack(t), pos: curPos(), uq: UQ, q: cutQ(Q), c: Q?.ctx || player?.context?.() || null };
+  if (RET) s.mix = { m: { items: [qItem(t), ...RET.list] }, i: 0 };
   else if (MIX.active) s.mix = { m: mixGet(MIX.id), i: MIX.i };
   else if (SCP.on) s.ord = scOrd()[0];
   return s;
@@ -2635,20 +2719,80 @@ function linkStamp() {
   if (!linkBase) return; const ids = new Set(mixes.map(m => m.id)); let ch = false;
   for (const m of mixes) { const j = mixSig(m); if (linkBase.get(m.id) !== j) { m.u = Date.now(); linkBase.set(m.id, j); delete linkDel[m.id]; ch = true; } }
   for (const id of linkBase.keys()) if (!ids.has(id)) { linkDel[id] = Date.now(); linkBase.delete(id); ch = true; }
-  if (!ch) return; localStorage.nw_del = JSON.stringify(linkDel); clearTimeout(linkStamp.t); linkStamp.t = setTimeout(linkLib, 1500);
+  if (!ch) return; cloudSoon(); localStorage.nw_del = JSON.stringify(linkDel); clearTimeout(linkStamp.t); linkStamp.t = setTimeout(linkLib, 1500);
 }
 const linkLib = () => LK.ok && linkSend('lib', { mixes, del: linkDel, sc: SCP.list });
+const linkSc = () => LK.ok && linkSend('lib', { mixes: [], del: linkDel, sc: SCP.list });
 function linkMerge(l) {
   const key = x => x?.uri || x?.url, act = MIX.active && mixes.find(m => m.id === MIX.id), cur = act ? key(act.items[MIX.i]) : null; let ch = false;
   for (const m of l.mixes) { if (linkDel[m.id] >= (m.u || 0)) continue; const o = mixes.find(x => x.id === m.id);
     if (!o) mixes.push(m); else if ((m.u || 0) > (o.u || 0) || !m.u && !o.u && m.items.length > o.items.length) Object.assign(o, m); else continue;
     linkBase.set(m.id, mixSig(m)); ch = true; }
   for (const [id, at] of Object.entries(l.del)) { const o = mixes.find(x => x.id === id); if (o && (o.u || 0) > at) continue; linkDel[id] = Math.max(at, linkDel[id] || 0); if (o) { mixes = mixes.filter(x => x !== o); linkBase.delete(id); ch = true; } }
-  const have = new Set(SCP.list.map(x => x.url)), more = l.sc.filter(x => x?.url && !have.has(x.url));
-  try { if (more.length) { SCP.list = [...SCP.list, ...more].slice(0, 300); scSave(); } if (ch) { localStorage.nw_del = JSON.stringify(linkDel); mixSave(); } } catch { toast(T('Not enough space on this device.'), 'err'); }
+  // SoundCloud: zadnje slušano prvo, a obrisano ostaje obrisano dok se ne pusti ponovno
+  const by = new Map(); for (const x of [...SCP.list, ...l.sc]) if (x?.url && !(linkDel[x.url] >= (x.t || 0)) && !((by.get(x.url)?.t || 0) >= (x.t || 0) && by.has(x.url))) by.set(x.url, x);
+  const list = [...by.values()].sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 300), sc = list.map(x => x.url).join() !== SCP.list.map(x => x.url).join();
+  try { if (sc) { SCP.list = list; scSave(); localStorage.nw_del = JSON.stringify(linkDel); } if (ch) { localStorage.nw_del = JSON.stringify(linkDel); mixSave(); } } catch { toast(T('Not enough space on this device.'), 'err'); }
   if (cur && act && key(act.items[MIX.i]) !== cur) { const k = act.items.findIndex(x => key(x) === cur); if (k >= 0) { MIX.start += k - MIX.i; MIX.i = k; } }
-  if (ch && view.startsWith('mix:')) mixGet(view.slice(4)) ? mixView(view.slice(4)) : show('home', document.querySelector('[data-view=home]')); if (more.length && view === 'sc') scView();
+  if (ch && view.startsWith('mix:')) mixGet(view.slice(4)) ? mixView(view.slice(4)) : show('home', document.querySelector('[data-view=home]')); if (sc && view === 'sc') scView();
 }
+
+// ---- DistroKids: ključ, provjereni distributeri i spremljeni odgovori, da se ista pjesma ne provjerava dvaput (100 upita dnevno)
+// Uređaj kaže što ima (dkl), drugi traži što mu fali po 50 odjednom (dkq), pa odgovori stižu u dkv.
+let dkWant = [];
+const linkDk = async () => { const have = await dkAll(); if (LK.ok) linkSend('dkl', { dist: distCache, have, en: EN, key: cfg.dkKey || '', at: cfg.dkAt || 0 }); };
+const dkAsk = () => { const ks = dkWant.splice(0, 50); if (ks.length) linkSend('dkq', { ks }); };
+async function linkDkRx(m) {
+  if (m.k === 'dkq') { const l = await Promise.all(m.ks.filter(k => k.startsWith('dk/')).map(async k => ({ k, v: await disk.get(k) }))); return linkSend('dkv', { l: l.filter(x => x.v) }); }
+  if (m.k === 'dkv') { const mine = await dkAll(); for (const { k, v } of m.l) if (k.startsWith('dk/') && v?.t > (mine[k] || 0)) await dkPut(k, v);
+    const lic = m.l.filter(x => x.k.startsWith('dk/api/track/licensor-metadata/')); if (lic.length) distSet(Object.fromEntries(lic.map(({ k, v }) => [k.split('/').pop(), { n: distName(v.j), t: v.t }])));
+    return dkAsk(); }
+  dkMerge(m); dkWant = dkMiss(m.have, await dkAll()); dkAsk();
+}
+function dkMerge(m) {
+  distSet(m.dist); for (const k in m.en) EN[k] ||= m.en[k]; try { localStorage.nw_energy = JSON.stringify(EN); } catch {}
+  if (m.at > (cfg.dkAt || 0) || !m.at && !cfg.dkAt && !cfg.dkKey && m.key) { cfg.dkKey = m.key; cfg.dkAt = m.at; localStorage.nw_cfg = JSON.stringify(cfg); }
+}
+// ključevi odgovora koji su u a noviji nego u b i još vrijede
+const dkMiss = (a, b) => Object.keys(a).filter(k => a[k] > (b[k] || 0) && Date.now() - a[k] < (k.includes('stream-stats') ? .8 : 30) * 864e5);
+
+// ---- isto to preko clouda (0.28.0), kad drugi uređaj nije upaljen ili nije na istom Wi-Fiju
+// Lokalni server (exe, APK) prosljeđuje /cloud na Netlify i doda token; server je u cloud/. U cloudu je jedan zajednički zapis (lib) i odgovori DistroKidsa posebno.
+// Uređaj prvo preuzme i spoji, a šalje samo ako je on nešto promijenio. etag čuva da jedan uređaj ne prebriše drugoga.
+const CL = { busy: false, off: false, t: 0, at: 0 };
+const cloudSort = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v);
+const cloudLib = have => cloudSort({ mixes: [...mixes].sort((a, b) => a.id < b.id ? -1 : 1), del: linkDel, sc: SCP.list.slice(0, 300), dist: distCache, en: EN, key: cfg.dkKey || '', at: cfg.dkAt || 0, have });
+const cloudSig = async s => String(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))));
+function cloudSoon(ms = 2000) { clearTimeout(CL.t); CL.t = setTimeout(cloudSync, ms); }
+async function cloudPost(b) {
+  const r = await fetch('/cloud', { method: 'POST', body: JSON.stringify({ uid: me.id, ...b }) });
+  if (r.status === 404 || r.status === 405) CL.off = true; // web verzija nema lokalni server
+  if (r.status !== 409 && !r.ok) throw new Error('cloud ' + r.status); return r.status === 409 ? null : r.json();
+}
+async function cloudSync() {
+  clearTimeout(CL.t); CL.t = 0; if (CL.off || !me) return; if (CL.busy) return cloudSoon(); CL.busy = true; CL.at = Date.now();
+  try {
+    let st = JSON.parse(localStorage.nw_cloud || '{}'); if (st.uid !== me.id) st = { uid: me.id };
+    for (let i = 0; i < 4; i++) {
+      const was = cloudLib(), dirty = await cloudSig(was) !== st.sig, mine = await dkAll(), r = await cloudPost({ etag: dirty ? '' : st.etag });
+      if (!r || cloudLib() !== was) continue; // nešto se promijenilo dok smo čekali
+      const lib = r.lib; if (lib) { linkMerge(lib); dkMerge(lib); }
+      const now = cloudLib(), had = lib?.have || {};
+      if (lib) for (let ks = dkMiss(had, mine); ks.length;) await linkDkRx({ k: 'dkv', ...await cloudPost({ ks: ks.splice(0, 50) }) });
+      if (dirty) {
+        const add = dkMiss(mine, had), have = Object.fromEntries(Object.entries({ ...had, ...Object.fromEntries(add.map(k => [k, mine[k]])) }).filter(([, t]) => Date.now() - t < 30 * 864e5));
+        for (let j = 0; j < add.length; j += 50) await cloudPost({ put: (await Promise.all(add.slice(j, j + 50).map(async k => ({ k, v: await disk.get(k) })))).filter(x => x.v) });
+        const up = { ...JSON.parse(now), have };
+        if (!lib || cloudSort(up) !== cloudSort(lib)) { const w = await cloudPost({ lib: up, etag: r.etag || '' }); if (!w) continue; r.etag = w.etag; }
+      }
+      localStorage.nw_cloud = JSON.stringify({ uid: me.id, etag: r.etag, sig: await cloudSig(now) }); break;
+    }
+  } catch (e) { console.info('cloud:', e.message); } // bez interneta: pokuša opet za 5 min ili kad se app otvori
+  CL.busy = false;
+}
+{ const wake = () => !document.hidden && !window.NWBG && Date.now() - CL.at > 30000 && cloudSync();
+  setInterval(wake, 3e5); addEventListener('focus', wake); document.addEventListener('visibilitychange', wake); CL.wake = wake;
+  const first = setInterval(() => { if (me) { clearInterval(first); cloudSync(); } }, 1000); }
 
 // ---- poruke
 window.nwLinkUp = on => { LK.sock = on; LK.said = false; LK.other = ''; if (!on) { LK.ok = false; linkLeave(); } paintDev(); linkTick(); };
@@ -2656,7 +2800,7 @@ window.nwLinkRx = async m => {
   if (m.k === 'hi') { if (!me) return; LK.other = m.uid === me.id ? '' : m.name; if (LK.other) return; // drugi Spotify račun u istoj mreži nije naš uređaj, ali izbornik to mora reći
     LK.peer = { name: m.name, pc: m.pc, sp: m.sp }; const was = LK.ok; LK.ok = true; LK.sig = ''; if (!m.re) linkHi(true);
     if (m.own && !((LK.own || linkHere()) && (linkHere() || !m.on))) linkEnter(); else if (!m.own) linkLeave();
-    if (!was || !m.re) linkLib(); paintDev(); return linkTick(); }
+    if (!was || !m.re) { linkLib(); linkDk(); } paintDev(); return linkTick(); }
   if (!LK.ok) return;
   if (m.k === 'bg') { LK.ok = false; linkLeave(); return paintDev(); }
   if (m.k === 'take') return linkEnter(m.sc);
@@ -2667,6 +2811,7 @@ window.nwLinkRx = async m => {
   if (m.k === 'say') { clearTimeout(pickDev.t); return toast(T(m.t), 'err'); }
   if (m.k === 'sess') return linkTake(m.s);
   if (m.k === 'lib') return linkMerge(m);
+  if (/^dk[lqv]$/.test(m.k)) return linkDkRx(m);
 };
 function linkTick() {
   if (LK.sock && !LK.ok && LK.said && Date.now() - LK.saidAt > 5000) LK.said = false; // javljanje se zna izgubiti dok se druga stranica još učitava
@@ -2762,7 +2907,7 @@ function webState() {
   const t = curTrack(), css = getComputedStyle(document.documentElement), art = t?.album?.images?.[0]?.url || '';
   webSend({ k: 'st', lang: L, me: !!tok, pal: ['main', 'accent', 'light', 'dark', 'on-accent'].map(c => css.getPropertyValue('--' + c).trim()),
     t: t && { id: t.id, name: t.name, by: (t.artists || []).map(a => a.name).join(', '), art, sc: !!t.sc, like: liked.has(t.id) }, paused: SCP.on ? !SCP.playing && !SCP.load : curPaused(), pos: curPos(), dur: curDur() || t?.duration_ms || 0,
-    sh: !SCP.on && !!state?.shuffle, rp: SCP.on ? 0 : state?.repeat_mode || 0, vol: LK.rem ? LK.snap?.vol ?? 50 : LK.away ? awayVol() : +$('#vol').value,
+    sh: !SCP.on && !!state?.shuffle, rp: rep(), vol: LK.rem ? LK.snap?.vol ?? 50 : LK.away ? awayVol() : +$('#vol').value,
     q: upcoming().slice(0, 20).map(webItem), dev: devRows().map((r, i) => ({ i, on: r.on, pc: r.pc, name: r.d === 'me' ? T('Nightwave on PC') : r.name })) });
 }
 const webItem = ({ x, k }) => ({ k, uri: x.uri, url: x.url, title: x.title, user: x.user, art: (x.src === 'sc' ? scArt(x.art) : x.art) || '', sc: x.src === 'sc' });
