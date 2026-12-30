@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nightwave · temp2</title>
+<meta name="robots" content="noindex">
+<script src="t2.js?v=1"></script>
+<link rel="apple-touch-icon" href="../icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="../icon-192.png">
+<meta name="theme-color" content="#140b30">
+<link rel="stylesheet" href="../style.css?v=0.28.3">
+<link rel="stylesheet" href="anim.css?v=1">
+<script>for(const[k,v]of Object.entries(JSON.parse(localStorage.nw_pal||"{}")))document.documentElement.style.setProperty("--"+k,v)</script>
+</head>
+<body>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="app" class="noside intro">
+  <button id="sideOpen" class="sideopen" title="Show sidebar" aria-label="Show sidebar"><svg viewBox="0 0 24 24"><path d="M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v12h4V6zm6 0v12h8V6z"/></svg></button>
+  <aside class="side">
+    <div class="logo"><i></i>NIGHTWAVE<button id="sideT" class="ib sidet" title="Hide sidebar" aria-label="Hide sidebar"><svg viewBox="0 0 24 24"><path d="M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v12h4V6zm6 0v12h8V6z"/></svg></button></div>
+    <nav><span class="navpill"></span>
+      <button data-view="home" class="nav on"><svg viewBox="0 0 24 24"><path d="M12 3 3 10v11h6v-6h6v6h6V10z"/></svg>Home</button>
+      <button data-view="search" class="nav"><svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 1 0 4.2 12.6L19.6 21l1.4-1.4-5.4-5.4A7 7 0 0 0 10 3zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/></svg>Search</button>
+      <button data-view="liked" class="nav"><svg viewBox="0 0 24 24"><path d="M12 21 3.5 12.7A5.2 5.2 0 0 1 12 6a5.2 5.2 0 0 1 8.5 6.7z"/></svg>Liked songs</button>
+      <button data-view="recent" class="nav"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm1 4v5l4 2.3-.8 1.4L11 13V7z"/></svg>Recently played</button>
+      <button data-view="queue" class="nav"><svg viewBox="0 0 24 24"><path d="M3 6h13v2H3zm0 5h13v2H3zm0 5h9v2H3zm15-2v-4h2v4h3l-4 4-4-4z"/></svg>Queue</button>
+      <button data-view="stats" class="nav"><svg viewBox="0 0 24 24"><path d="M4 20V10h3v10zm6.5 0V4h3v16zM17 20v-7h3v7z"/></svg>Stats</button>
+      <button data-view="sc" class="nav scnav"><svg viewBox="0 0 24 24"><path d="M15.5 8.5a5 5 0 0 1 4.9 4.1A3.2 3.2 0 0 1 19.8 19H11V9.3a5 5 0 0 1 4.5-.8zM9.5 10v9h-1v-9zm-2.5 1.5V19H6v-7.5zM4.5 13v6h-1v-6zM2 14.5V18H1v-3.5z"/></svg>SoundCloud</button>
+    </nav>
+    <div class="label lrow">Playlists <button id="newPl" class="ib" title="New playlist" aria-label="New playlist">＋</button></div>
+    <div id="playlists" class="pls"></div>
+    <div id="upnext" class="upnext hidden"><div class="kind">Up next</div><div class="un"><img id="unArt" alt=""><div><div id="unTitle" class="t"></div><div id="unArtist" class="muted s"></div></div></div></div>
+    <button id="openSettings" class="ghost small">Settings</button>
+  </aside>
+
+  <main class="main">
+    <div id="login" class="hero hidden">
+      <span class="pill">Spotify Premium · DistroKids info</span>
+      <h1>Your music,<br><span class="grad">without the noise.</span></h1>
+      <p class="muted">Log in with Spotify. Add your DistroKids key in Settings.</p>
+      <button id="loginBtn" class="primary">Log in with Spotify</button>
+    </div>
+    <div id="content" class="hidden">
+      <div class="top">
+        <div><div id="over" class="kind"></div><h2 id="title"></h2></div>
+        <input id="q" type="search" placeholder="Song, artist, link…" autocomplete="off">
+      </div>
+      <div id="list" class="list"></div>
+    </div>
+  </main>
+
+  <footer class="bar">
+    <div class="now">
+      <img id="npArt" alt="" class="npopen" title="Now playing">
+      <div class="npopen">
+        <div id="npTitle" class="t">Nothing playing</div>
+        <div id="npArtist" class="muted s"></div>
+        <span id="npDev" class="devline"></span>
+        <span id="npDist" class="chip hidden"></span>
+      </div>
+      <div>
+        <button id="npLike" class="ib lk hidden" title="Like" aria-label="Like">♡</button>
+      </div>
+    </div>
+    <div class="ctrl">
+      <div class="btns">
+        <button id="shuffle" class="ic" title="Shuffle" aria-label="Shuffle"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M3 7h3.5c2 0 3.2 1 4.3 2.6l2.4 4.8C14.3 16 15.5 17 17.5 17H21M3 17h3.5c1.3 0 2.3-.5 3.1-1.3M14.4 8.3C15.2 7.5 16.2 7 17.5 7H21M18.5 4.5 21 7l-2.5 2.5M18.5 14.5 21 17l-2.5 2.5"/></svg></button>
+        <button id="prev" class="ic" title="Previous" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 6a1 1 0 0 1 2 0v12a1 1 0 0 1-2 0zM18 7.2v9.6c0 .9-1 1.4-1.7.9l-6.9-4.8a1.1 1.1 0 0 1 0-1.8l6.9-4.8c.7-.5 1.7 0 1.7.9z"/></svg></button>
+        <button id="play" class="ic big pa" title="Play/Pause" aria-label="Play/Pause"><svg viewBox="0 0 24 24"><path d="M7.5 6.6c0-1.4 1.5-2.2 2.7-1.5l8.3 5.4c1.1.7 1.1 2.3 0 3l-8.3 5.4c-1.2.7-2.7-.1-2.7-1.5z"/></svg></button>
+        <button id="next" class="ic" title="Next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M18 6a1 1 0 0 0-2 0v12a1 1 0 0 0 2 0zM6 7.2v9.6c0 .9 1 1.4 1.7.9l6.9-4.8a1.1 1.1 0 0 0 0-1.8L7.7 6.3C7 5.8 6 6.3 6 7.2z"/></svg></button>
+        <button id="repeat" class="ic" title="Repeat" aria-label="Repeat"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M4 11V9.5A3.5 3.5 0 0 1 7.5 6H19M16 3l3 3-3 3M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H5M8 21l-3-3 3-3"/></svg></button>
+      </div>
+      <div class="seek"><span id="pos">0:00</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position"><span id="dur">0:00</span></div>
+    </div>
+    <div class="right">
+      <button id="devBtn" class="ic" data-more title="Devices" aria-label="Devices"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M4 4h12a2 2 0 0 1 2 2v1h-2V6H4v9h7v2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm1 15h6v2H5zM15 9h5a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zm0 2v8h5v-8z"/></svg></button>
+      <button id="lyrBtn" class="ic" title="Lyrics" aria-label="Lyrics">🎤</button>
+      <button id="miniBtn" class="ic" title="Mini player" aria-label="Mini player">⧉</button>
+      <button id="fsBtn" class="ic" title="Fullscreen (F)" aria-label="Fullscreen">⛶</button>
+      <button id="moreBtn" class="ic" title="More" aria-label="More">⋯</button>
+      <button id="npInfo" data-why="Play something first" class="ghost small" disabled>Info</button>
+      <input id="vol" type="range" min="0" max="100" value="60" aria-label="Volume">
+    </div>
+  </footer>
+</div>
+
+<dialog id="settings">
+  <form method="dialog" class="card">
+    <div class="shead"><h3 tabindex="-1" autofocus>Settings</h3><span id="ver" class="muted s"></span><button type="button" class="x" onclick="this.closest('dialog').close('no')" aria-label="Close">✕</button></div>
+    <div class="sbody">
+      <h4>Look</h4>
+      <section class="sgrp">
+        <div id="pal" class="pal"></div>
+        <label class="srow"><span>Your own color<small>Pick one, the app matches the rest.</small></span><input type="color" id="palMain" value="#896ede"></label>
+        <label class="srow sw"><span>Visualizer<small>Pulses to the beat</small></span><input type="checkbox" id="vizOn"></label>
+        <label class="srow"><span>Language</span><select id="lang"><option value="en">English</option><option value="hr">Hrvatski</option></select></label>
+      </section>
+      <h4>Playback</h4>
+      <section class="sgrp">
+        <label class="sfld"><span class="sval">Crossfade <b id="xfadeV"></b></span><input id="xfade" type="range" min="0" max="12" step="1"><small class="muted">The song fades out and the next one fades in.</small></label>
+      </section>
+      <h4>SoundCloud</h4>
+      <section class="sgrp">
+        <label class="srow sw"><span>SoundCloud links<small>Paste a link in Search and it plays here.</small></span><input type="checkbox" id="scOn"></label>
+        <label class="sfld"><span class="sval">SoundCloud loudness <b id="scGainV"></b></span><input id="scGain" type="range" min="30" max="100" step="5"></label>
+        <label class="sfld desk">SoundCloud profile<input id="scUser" autocomplete="off" placeholder="soundcloud.com/your-name"></label>
+        <div class="srow desk"><small>Your likes are added to "SoundCloud likes" every 30 minutes. They must be public.</small><button type="button" class="ghost small" id="scSyncBtn">Sync likes now</button></div>
+      </section>
+      <details id="setKeys" class="sgrp">
+        <summary class="srow"><span>Keys and connections<small>Already set up. Change only if you use your own.</small></span></summary>
+        <label class="sfld">Spotify Client ID<input id="cid" autocomplete="off"></label>
+        <p class="desk muted s">Redirect URI for the Spotify Developer Dashboard: <code id="redir"></code></p>
+        <label class="sfld">AI key (optional)<input id="aikey" type="password" autocomplete="off" placeholder="Optional"></label>
+        <label class="sfld">AI model<input id="aimodel" autocomplete="off" placeholder="deepseek-flash"></label>
+        <p id="aiSpent" class="muted s"></p>
+        <label class="sfld">DistroKids API key (optional)<input id="dkey" type="password" autocomplete="off" placeholder="Optional"></label>
+        <div class="srow"><small id="dkStatus"></small><button type="button" id="testDk" class="ghost small">Test key</button></div>
+        <label class="sfld desk">Discord Application ID<input id="dcid" autocomplete="off" placeholder="Optional"></label>
+        <p class="desk muted s">Shows "Listening to …" on your Discord profile. Create an app called Nightwave at discord.com/developers/applications and paste its Application ID.</p>
+      </details>
+      <button type="button" id="logout" class="sgrp srow">Log out</button>
+      <p class="desk skeys muted s">Shortcuts: Space play/pause · ←/→ seek 10 s · Shift+←/→ previous/next · ↑/↓ volume · L like · S shuffle · R repeat · / search · N now playing · M mini player</p>
+    </div>
+    <div class="sfoot"><button id="saveSettings" class="primary" value="save">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="info"><div class="card wide"><button class="x" onclick="this.closest('dialog').close()" aria-label="Close">✕</button><div id="infoBody"></div></div></dialog>
+<dialog id="ask"><form method="dialog" class="card"><h3 id="askT"></h3><input id="askIn" class="field" autocomplete="off"><div class="row end"><button type="button" class="ghost small" onclick="this.closest('dialog').close('no')">Cancel</button><button value="ok" class="primary small">OK</button></div></form></dialog>
+<div id="menu" class="menu hidden" role="menu"></div>
+<div id="npdim"></div>
+<div id="npv" class="npv hidden">
+  <div class="npbg"><img id="npvBg" alt=""></div>
+  <div class="island" id="island"><img id="isArt" alt=""><div class="ist"><b id="isTitle"></b><span id="isArtist"></span></div><div class="eq"><i></i><i></i><i></i><i></i><i></i></div></div>
+  <button class="x" id="npvClose" aria-label="Close">✕</button>
+  <div class="npv-l">
+    <div class="glass artc"><img id="npvArt" alt=""><span class="np-tag">♫ Now playing</span><span id="npvCap" class="np-cap"></span><span id="npvTime" class="np-time"></span></div>
+    <div class="glass infoc">
+      <div class="row"><div style="flex:1;min-width:0"><h2 id="npvTitle"></h2><div id="npvArtist" class="muted s"></div></div>
+        <button id="npvLike" class="rb" aria-label="Like">♡</button><button id="npvMore" class="rb" aria-label="Info">⋯</button></div>
+      <div class="seek s"><span id="npvPos">0:00</span><div class="bar2"><i id="npvBar"></i></div><span id="npvLeft">-0:00</span></div>
+      <div class="btns c"><button class="ic npx" id="npvShuf" aria-label="Shuffle"></button><button class="ic npx" id="npvRep" aria-label="Repeat"></button><button class="ic" id="npvPrev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM9.5 12 18 6v12z"/></svg></button><button class="ic" id="npvPlay" aria-label="Play/Pause"><svg viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button><button class="ic" id="npvNext" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button></div>
+      <button id="npvDev" class="npdev" data-more aria-label="Devices"></button>
+    </div>
+    <div id="wid" class="wid"></div>
+  </div>
+  <div class="npv-r"><div id="nbar" class="glass nbar"></div><div class="lhead">Lyrics <span class="live">LIVE</span><button id="lyrAll">Show all</button><span id="aiState" class="muted s"></span></div><div id="lyr" class="lyr"></div></div>
+  <div class="npq empty"><div class="lhead">Up next</div><div class="qlist"></div></div>
+</div>
+<div id="toast" class="toast"></div>
+<script src="../pwa.js?v=0.28.3"></script>
+<script src="../app.js?v=0.28.3"></script>
+<script>t2Login()</script>
+<script src="anim.js?v=1"></script>
+</body>
+</html>

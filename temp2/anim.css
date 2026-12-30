@@ -1,0 +1,57 @@
+/* Animacije iz vlasnikova videa (anim.js). Brojevi kao u videu. */
+/* 1 Sjaj uz rub dok se učitava: mrlje klize uz svaki rub, miču se samo transform i opacity */
+#glow{position:fixed;inset:0;z-index:96;pointer-events:none;overflow:hidden;opacity:0;transition:opacity .6s;box-shadow:inset 0 0 26px color-mix(in srgb,var(--main) 75%,transparent),inset 0 0 4px var(--light)}
+#glow.on{opacity:1;transition-duration:.25s}
+#glow i{position:absolute;overflow:hidden}
+#glow i::before{content:'';position:absolute;inset:0;animation:glowx 2.6s linear infinite paused}
+#glow.on i::before{animation-play-state:running}
+#glow .t,#glow .b{left:0;right:0;height:64px}#glow .l,#glow .r{top:0;bottom:0;width:48px}
+#glow .t{top:0}#glow .b{bottom:0}#glow .l{left:0}#glow .r{right:0}
+#glow .t::before,#glow .b::before{right:-100%;background-size:50% 100%}
+#glow .l::before,#glow .r::before{bottom:-100%;background-size:100% 50%;animation-name:glowy}
+#glow .t::before{background-image:radial-gradient(28% 100% at 25% 0,var(--light),#0000),radial-gradient(34% 90% at 72% 0,var(--main),#0000)}
+#glow .b::before{background-image:radial-gradient(28% 100% at 25% 100%,var(--light),#0000),radial-gradient(34% 90% at 72% 100%,var(--main),#0000);animation-direction:reverse}
+#glow .l::before{background-image:radial-gradient(100% 24% at 0 25%,var(--light),#0000),radial-gradient(90% 30% at 0 72%,var(--main),#0000);animation-direction:reverse}
+#glow .r::before{background-image:radial-gradient(100% 24% at 100% 25%,var(--light),#0000),radial-gradient(90% 30% at 100% 72%,var(--main),#0000)}
+@keyframes glowx{to{transform:translateX(-50%)}}@keyframes glowy{to{transform:translateY(-50%)}}
+/* 2 Let u luku */
+.arcfly{position:fixed;left:0;top:0;z-index:97;width:52px;height:52px;border-radius:14px;object-fit:cover;pointer-events:none;background:linear-gradient(140deg,var(--main),var(--dark));box-shadow:0 12px 30px #0009;will-change:transform}
+/* 3 Prekidač koji se rastegne */
+#settings .sw input.sq::after{animation:sqoff .48s cubic-bezier(.3,.7,.3,1)}
+#settings .sw input.sq:checked::after{animation-name:sqon}
+@keyframes sqon{0%{transform:none}35%{transform:translateX(10px) scale(1.5,.76)}68%{transform:translateX(21px) scale(.8,1.14)}100%{transform:translateX(20px)}}
+@keyframes sqoff{0%{transform:translateX(20px)}35%{transform:translateX(10px) scale(1.5,.76)}68%{transform:translateX(-1px) scale(.8,1.14)}100%{transform:none}}
+/* 4 Tekst koji se pretopi */
+.mo-w{display:inline-block;white-space:nowrap}.mo-w>i,.mo-g{display:inline-block;font-style:inherit}
+.mo-g{position:absolute;pointer-events:none}.mo-g::before{content:attr(data-c)}
+/* 6 Omot se usisa u donju traku */
+#genie{position:fixed;inset:0;width:100%;height:100%;z-index:90;pointer-events:none;display:none}
+.genie #genie{display:block}.genie .npfly{visibility:hidden}.genie #npArt{visibility:hidden}
+/* 7 Play i pauza */
+#play,#npvPlay{position:relative}
+.icg{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+/* 8 Brojčanik */
+.od{display:inline-block;position:relative;overflow:hidden;vertical-align:bottom}
+.od>i{position:absolute;left:0;top:0;display:block;font-style:normal;will-change:transform}.od>i>u{display:block;text-decoration:none}
+.od>s{visibility:hidden;text-decoration:none}
+/* 9 Povećalo u tražilicu */
+#q{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white' fill-opacity='.7'%3E%3Cpath d='M10 3a7 7 0 1 0 4.2 12.6L19.6 21l1.4-1.4-5.4-5.4A7 7 0 0 0 10 3zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10z'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-size:20px!important;background-position:14px 50%!important;padding-left:44px!important}
+.magfly{position:fixed;left:0;top:0;z-index:97;width:20px;height:20px;fill:#fff;pointer-events:none}
+/* 10 Krug u kvačicu */
+.rck{flex:none;width:24px;height:24px;vertical-align:-6px;margin-left:8px;overflow:visible}
+#toast .rck{order:2;margin-left:0}#toast:has(.rck)::before{display:none!important}
+.rck circle,.rck path{fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.rck .r{stroke:currentColor;stroke-dasharray:63;transform:rotate(-90deg);transform-origin:50% 50%}
+.rck .f{fill:currentColor}.rck path{stroke:var(--rc,#fff);stroke-dasharray:16}
+.rck.go .r{animation:rckr .42s cubic-bezier(.5,0,.3,1) both}
+.rck.go .f{transform-origin:50% 50%;animation:rckf .26s .36s cubic-bezier(.2,.9,.3,1.3) both}
+.rck.go path{animation:rckp .28s .56s ease-out both}
+.rck.wait .f,.rck.wait path{opacity:0}.rck.wait .r{stroke-dashoffset:44;animation:rckw .8s linear infinite}
+@keyframes rckr{from{stroke-dashoffset:56;transform:rotate(-250deg)}to{stroke-dashoffset:0;transform:rotate(-90deg)}}
+@keyframes rckf{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}
+@keyframes rckp{from{stroke-dashoffset:16;opacity:0}10%{opacity:1}to{stroke-dashoffset:0;opacity:1}}
+@keyframes rckw{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@media (max-width:760px){#toast{--rc:#f4ecff}}
+/* PC: poruka s omotom nije imala veličinu slike, pa je veliki omot prekrio ekran */
+@media (min-width:761px){#toast .rck{width:20px;height:20px;margin-left:8px;color:var(--ok);--rc:#08140c}
+  #toast.song{display:flex;align-items:center;gap:10px;padding:6px 14px 6px 6px}#toast.song img{width:40px;height:40px;border-radius:8px;object-fit:cover}#toast.song span{display:grid}#toast.song small{opacity:.75}}
