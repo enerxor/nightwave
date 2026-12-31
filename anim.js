@@ -1,4 +1,4 @@
-// Devet animacija iz vlasnikova videa (sjaj oko ekrana, br. 1, maknut je na njegov zahtjev). Učitava se nakon app.js i samo ga dopunjuje.
+// Devet animacija iz vlasnikova videa. Učitava se nakon app.js i samo ga dopunjuje.
 // Pravila da ništa ne trza: miču se samo transform i opacity, a app zna isti tekst ili ikonu upisati više puta u sekundi,
 // pa se takav upis preskoči (onSet) umjesto da se animacija popravlja nakon njega.
 if (!noMotion()) {

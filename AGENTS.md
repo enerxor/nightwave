@@ -12,6 +12,7 @@ Repozitorij je javan, a GitHub Pages poslužuje svaku datoteku iz njega, i ovu. 
 Pri kopiranju nove verzije s računala sačuvaj:
 - redak s `DK = 'https://nightwave-dk.netlify.app'` pri vrhu `app.js`
 - `CNAME`, `.nojekyll`, `dk-proxy/` i ovu datoteku
+- `anim.js`, `anim.css` i njihova dva retka u `index.html`, dok ih nema u izvoru na računalu
 - stranicu bez Netlifyjeve skripte za oznaku „Powered by Netlify“
 
 ## Objava
@@ -20,7 +21,7 @@ Pri kopiranju nove verzije s računala sačuvaj:
 - Ne diraj `CNAME`. Ne seli hosting na Netlify: vlasnik ne želi njihovu oznaku ni na jednoj javnoj stranici.
 - Service worker drži staru verziju dok se ne promijeni ime spremnika. Zato uz svaku promjenu aplikacije:
   - promijeni `C` na vrhu `sw.js`
-  - podigni broj verzije u `index.html` (tri `?v=`) i `pwa.js` (`/ping` i `version`)
+  - podigni broj verzije u `index.html` (svi `?v=`) i `pwa.js` (`/ping` i `version`)
 - Adresa mora ostati `https://nightwave.cekistudio.com/`. Na nju su vezani Spotify prijava (Redirect URI) i DistroKids proxy.
 
 ## Kako je složeno
@@ -30,6 +31,7 @@ Pri kopiranju nove verzije s računala sačuvaj:
 | `index.html` | kostur sučelja |
 | `app.js` | sva logika, podijeljena naslovima `// ---------- Ime ----------` |
 | `style.css` | izgled |
+| `anim.js`, `anim.css` | devet animacija; učitavaju se nakon `app.js` i samo ga dopunjuju, pa ih treba prenijeti i u izvor na računalu |
 | `pwa.js` | učitava se prije `app.js`; u pregledniku zamjenjuje ono što inače radi exe ili Android aplikacija |
 | `sw.js` | otvaranje bez mreže i dohvat naslovnica s CORS-om |
 | `dk-proxy/` | mala Netlify funkcija za DistroKids |
@@ -42,8 +44,7 @@ Pri kopiranju nove verzije s računala sačuvaj:
 
 ## Proba na /temp2/
 
-`temp2/` je probna verzija s animacijama (nightwave.cekistudio.com/temp2/). Koristi `app.js`, `style.css` i `pwa.js` iz korijena, a dodaje samo svoje:
-- `anim.js` i `anim.css`: devet animacija, učitavaju se nakon `app.js` i ne mijenjaju ga. Kad ih vlasnik prihvati, sele se u korijen (redak u `index.html`, popis `SHELL` i `C` u `sw.js`) i u izvor na računalu.
+`temp2/` je probna kopija (nightwave.cekistudio.com/temp2/). Koristi sve datoteke iz korijena, a dodaje samo svoje:
 - `t2.js`: samo za probu, ne seli se. Čita podatke i prijavu glavne aplikacije, a svoje promjene drži u kartici. Nikad ne osvježava Spotify token, jer bi to odjavilo glavnu aplikaciju.
 - Uz promjenu podigni `?v=` u `temp2/index.html`. Promijeni li se `index.html` u korijenu, prenesi to i ovamo.
 

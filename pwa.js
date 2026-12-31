@@ -6,7 +6,7 @@ if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location
   const real = window.fetch.bind(window), json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
   window.fetch = (u, o) => {
     if (typeof u !== 'string' || u[0] !== '/') return real(u, o);
-    if (u === '/ping') return Promise.resolve(new Response('nightwave 0.28.3'));
+    if (u === '/ping') return Promise.resolve(new Response('nightwave 0.28.4'));
     if (u === '/discord') return Promise.resolve(json({}));
     if (u.startsWith('/lrc/')) return real('https://lrclib.net' + u.slice(4)).catch(() => real(u));
     // Ključ nije u PWA jer je stranica javna: AI radi samo s ključem iz Postavki i ide ravno pružatelju.
@@ -23,7 +23,7 @@ if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location
     let model = '';
     navigator.userAgentData?.getHighEntropyValues?.(['model']).then(v => model = v.model || '', () => {});
     // Preglednik ne smije sam otvoriti drugu aplikaciju, pa treba dodir: pokaži gumb.
-    window.NWAndroid = { model: () => model, version: () => '0.28.3', wakeSpotify() {
+    window.NWAndroid = { model: () => model, version: () => '0.28.4', wakeSpotify() {
       if (document.querySelector('#wake')) return; const hr = localStorage.nw_lang === 'hr', d = document.createElement('div'); d.id = 'wake';
       d.innerHTML = `<span>${hr ? 'Otvori Spotify pa se vrati ovamo' : 'Open Spotify, then come back here'}</span><a href="${/Android/i.test(navigator.userAgent) ? 'intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.spotify.music;end' : 'spotify:'}">Spotify</a><button aria-label="Close">✕</button>`;
       d.querySelector('button').onclick = () => d.remove(); document.body.append(d); } };
