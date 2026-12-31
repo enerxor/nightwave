@@ -43,7 +43,7 @@ Pri kopiranju nove verzije s računala sačuvaj:
 ## Proba na /temp2/
 
 `temp2/` je probna verzija s animacijama (nightwave.cekistudio.com/temp2/). Koristi `app.js`, `style.css` i `pwa.js` iz korijena, a dodaje samo svoje:
-- `anim.js` i `anim.css`: deset animacija, učitavaju se nakon `app.js` i ne mijenjaju ga. Kad ih vlasnik prihvati, sele se u korijen (redak u `index.html`, popis `SHELL` i `C` u `sw.js`) i u izvor na računalu.
+- `anim.js` i `anim.css`: devet animacija, učitavaju se nakon `app.js` i ne mijenjaju ga. Kad ih vlasnik prihvati, sele se u korijen (redak u `index.html`, popis `SHELL` i `C` u `sw.js`) i u izvor na računalu.
 - `t2.js`: samo za probu, ne seli se. Čita podatke i prijavu glavne aplikacije, a svoje promjene drži u kartici. Nikad ne osvježava Spotify token, jer bi to odjavilo glavnu aplikaciju.
 - Uz promjenu podigni `?v=` u `temp2/index.html`. Promijeni li se `index.html` u korijenu, prenesi to i ovamo.
 
