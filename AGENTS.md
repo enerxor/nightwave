@@ -31,7 +31,7 @@ Pri kopiranju nove verzije s računala sačuvaj:
 | `index.html` | kostur sučelja |
 | `app.js` | sva logika, podijeljena naslovima `// ---------- Ime ----------` |
 | `style.css` | izgled |
-| `anim.js`, `anim.css` | devet animacija; učitavaju se nakon `app.js` i samo ga dopunjuju, pa ih treba prenijeti i u izvor na računalu |
+| `anim.js`, `anim.css` | sedam animacija; učitavaju se nakon `app.js` i samo ga dopunjuju, pa ih treba prenijeti i u izvor na računalu |
 | `pwa.js` | učitava se prije `app.js`; u pregledniku zamjenjuje ono što inače radi exe ili Android aplikacija |
 | `sw.js` | otvaranje bez mreže i dohvat naslovnica s CORS-om |
 | `dk-proxy/` | mala Netlify funkcija za DistroKids |

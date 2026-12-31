@@ -1,10 +1,10 @@
-// Devet animacija iz vlasnikova videa. Učitava se nakon app.js i samo ga dopunjuje.
+// Sedam animacija iz vlasnikova videa (6 usisavanje omota i 7 play/pauza maknute su na njegov zahtjev). Učitava se nakon app.js i samo ga dopunjuje.
 // Pravila da ništa ne trza: miču se samo transform i opacity, a app zna isti tekst ili ikonu upisati više puta u sekundi,
 // pa se takav upis preskoči (onSet) umjesto da se animacija popravlja nakon njega.
 if (!noMotion()) {
   // opruga kao linear() krivulja, da je vodi preglednik, a ne JavaScript
   const curve = (z, w) => { const d = w * Math.sqrt(1 - z * z), y = t => 1 - Math.exp(-z * w * t) * (Math.cos(d * t) + z * w / d * Math.sin(d * t)); return `linear(${Array.from({ length: 41 }, (_, i) => i === 40 ? 1 : y(i / 40).toFixed(4)).join()})`; };
-  const LIN = CSS.supports('transition-timing-function', 'linear(0, 1)'), SOFT = LIN ? curve(.8, 7.5) : 'cubic-bezier(.2,.9,.25,1)', POP = LIN ? curve(.52, 10) : 'cubic-bezier(.2,1.4,.4,1)', OUT = 'cubic-bezier(.16,1,.3,1)';
+  const LIN = CSS.supports('transition-timing-function', 'linear(0, 1)'), SOFT = LIN ? curve(.8, 7.5) : 'cubic-bezier(.2,.9,.25,1)', OUT = 'cubic-bezier(.16,1,.3,1)';
   const seen = r => r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
   const busyBody = () => /\b(shmove|crsbar|crsart)\b/.test(document.body.className); // cover je već u pokretu
   // upis u element: isti sadržaj ne dira ništa, a novi javi staru i novu vrijednost
@@ -64,52 +64,6 @@ if (!noMotion()) {
   // ---------- 5 Stagger: stavke izbornika uplove jedna za drugom ----------
   { const m = menu; window.menu = (...a) => { const M = $('#menu'), old = !M.classList.contains('hidden') && M.textContent; m(...a); if (old === M.textContent) return;
       [...M.children].slice(0, 14).forEach((e, k) => e.animate([{ opacity: 0, transform: `translate3d(${narrow() ? 0 : -10}px,${narrow() ? 26 : 6}px,0)` }, { opacity: 1, transform: 'none' }], { duration: 420, delay: k * 26, easing: SOFT, fill: 'backwards' })); }; }
-
-  // ---------- 6 Genie: omot se usisa u malu traku i iz nje izađe ----------
-  // Crta ga grafička kartica (WebGL): slika je mreža od 96 redova, donji rub krene prvi, a širina se sužava prema cilju.
-  // Na mobitelu to vodi ista opruga (i prst) kao i cijeli ekran. Bez WebGL-a ili slike ostaje obični let omota iz app.js.
-  { const c = document.createElement('canvas'); c.id = 'genie'; c.setAttribute('aria-hidden', 'true'); document.body.append(c); const N = 96, ss = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
-    const gl = c.getContext('webgl', { antialias: false, depth: false, premultipliedAlpha: true, powerPreference: 'high-performance' }); let U, tex = '', want = '', Q = 1.5, last = 0, gaps = [];
-    // slab uređaj: ako većina kadrova traje dulje od 30 ms, idući put manja rezolucija, pa običan let omota
-    const tick = () => { const n = performance.now(); if (last) gaps.push(n - last); last = n; }, judge = () => { gaps.sort((a, b) => a - b); if (gaps.length > 5 && gaps[gaps.length >> 1] > 30) Q = Q > 1 ? 1 : 0; reset(); }, reset = () => { gaps = []; last = 0; };
-    const init = () => { gl.getExtension('OES_standard_derivatives'); const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; }, p = gl.createProgram();
-      gl.attachShader(p, sh(gl.VERTEX_SHADER, `attribute vec2 q;uniform vec4 A,a;uniform vec2 V,Y,B,C;varying vec2 u;float s(float v){v=clamp(v,0.,1.);return v*v*(3.-2.*v);}
-        void main(){float y=mix(Y.x,Y.y,q.y),k=max(s((y-A.y)/(a.y-A.y))*B.x,B.y);float x=mix(mix(A.x,a.x,k),mix(A.z,a.z,k),q.x);u=q;gl_Position=vec4(x/V.x*2.-1.,1.-y/V.y*2.,0.,1.);}`));
-      gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `#extension GL_OES_standard_derivatives:enable
-        precision highp float;varying vec2 u;uniform sampler2D T;uniform vec2 C;uniform float R,S;void main(){vec2 z=vec2(S,1.),d=abs(u-.5)*z-(z*.5-R);float e=length(max(d,0.))+min(max(d.x,d.y),0.)-R,w=max(fwidth(e),.0005);float o=1.-smoothstep(-w,w*.2,e);gl_FragColor=vec4(texture2D(T,.5+(u-.5)*C).rgb,1.)*o;}`));
-      gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return; gl.useProgram(p);
-      const v = []; for (let i = 0; i <= N; i++) v.push(0, i / N, 1, i / N); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); const q = gl.getAttribLocation(p, 'q'); gl.enableVertexAttribArray(q); gl.vertexAttribPointer(q, 2, gl.FLOAT, false, 0, 0);
-      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); for (const [k, x] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
-      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); tex = ''; U = Object.fromEntries(['A', 'a', 'V', 'Y', 'B', 'C', 'R', 'S'].map(k => [k, gl.getUniformLocation(p, k)])); };
-    if (gl) { init(); c.addEventListener('webglcontextlost', e => { e.preventDefault(); U = null; tex = ''; }); c.addEventListener('webglcontextrestored', () => { init(); load(); }); }
-    // slika se spremi u grafičku memoriju čim se omot promijeni, da prvi kadar ne čeka
-    let ar = 1; const load = () => { const u = $('#npvArt').src || $('#npArt').src; if (!u || !U || u === want && tex) return; want = u; tex = ''; const go = (src, next) => { const i = new Image(); i.crossOrigin = 'anonymous';
-      i.onload = async () => { try { await i.decode(); } catch {} if (want !== u || !U) return; const s = document.createElement('canvas'); s.width = s.height = 512; ar = i.naturalWidth / i.naturalHeight; try { s.getContext('2d').drawImage(i, 0, 0, 512, 512); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, s); gl.generateMipmap(gl.TEXTURE_2D); tex = u; const z = { left: 0, top: 0, right: 9, bottom: 9, width: 9, height: 9 }; draw(z, z, 0, 0, 0); // zagrijavanje: prvi pravi kadar ne smije čekati karticu
-        } catch {} }; i.onerror = () => next?.(); i.src = src; };
-      go(u, () => go(proxied(u))); };
-    const ready = i => !!U && Q > 0 && !!tex && tex === i.src;
-    const size = () => { const d = Math.min(devicePixelRatio, Q || 1), W = innerWidth * d | 0, H = innerHeight * d | 0; if (c.width !== W || c.height !== H) { c.width = W; c.height = H; gl.viewport(0, 0, W, H); } };
-    const draw = (A, a, t, r0, r1) => { size(); if (t > .02 && t < .98) tick(); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); const e = ss(t), k = lerp(A.width / A.height, a.width / a.height, e), f = k / ar; // f: isti izrez kao object-fit: cover
-      gl.uniform4f(U.A, A.left, A.top, A.right, A.bottom); gl.uniform4f(U.a, a.left, a.top, a.right, a.bottom); gl.uniform2f(U.V, innerWidth, innerHeight); gl.uniform2f(U.Y, lerp(A.top, a.top, ss((t - .2) / .8)), lerp(A.bottom, a.bottom, ss(t / .74)));
-      gl.uniform2f(U.B, ss(t / .42), ss((t - .55) / .45)); gl.uniform2f(U.C, Math.min(1, f), Math.min(1, 1 / f)); gl.uniform1f(U.R, lerp(r0, r1, ss((t - .4) / .6))); gl.uniform1f(U.S, k); gl.drawArrays(gl.TRIANGLE_STRIP, 0, (N + 1) * 2); };
-    new MutationObserver(load).observe($('#npvArt'), { attributes: true, attributeFilter: ['src'] }); new MutationObserver(() => { if (!npOpen() && !$('#npvArt').getAttribute('src')) load(); }).observe($('#npArt'), { attributes: true, attributeFilter: ['src'] }); load();
-    const body = document.body.classList, B = sheetBegin, D = sheetDraw, E = sheetEnd, S = sheetTo; let on = false;
-    window.sheetBegin = () => { const n = !SH.m; B(); if (n && SH.m) { on = !!SH.m.hero && ready($('#npvArt')); sheetDraw(SH.p); } }; // odluči jednom, da se način ne mijenja usred leta
-    window.sheetDraw = p => { D(p); const m = SH.m; if (on && m?.hero && U) { draw(m.A, m.a, 1 - clamp(p, 0, 1), 22 / m.A.height, .5); body.add('genie'); } };
-    window.sheetEnd = to => { E(to); if (on) judge(); on = false; body.remove('genie'); };
-    window.sheetTo = (to, v = 0) => { if (v) return S(to, v); SH.stop?.(); reset(); SH.to = to; SH.stop = spring(SH.p, 0, to, sheetDraw, () => sheetEnd(to), 120, 22); }; // na dodir malo sporije, da se vidi
-    // PC: ekran se samo sakrije, pa mjesto omota zapamti na klik ili tipku
-    let A = null, raf = 0; const mark = () => A = !narrow() && npOpen() ? $('#npvArt').getBoundingClientRect() : null; addEventListener('pointerdown', mark, true); addEventListener('keydown', mark, true);
-    new MutationObserver(() => { if (npOpen() || narrow() || !A?.width || !ready($('#npvArt'))) return; const a = $('#npArt').getBoundingClientRect(), F = A, t0 = performance.now(); A = null; if (!a.width) return; cancelAnimationFrame(raf);
-      const f = now => { const t = clamp((now - t0) / 620, 0, 1); if (t < 1 && !npOpen() && U) { draw(F, a, t, 20 / F.height, 8 / a.height); body.add('genie'); return raf = requestAnimationFrame(f); } body.remove('genie'); judge(); }; f(t0); }).observe($('#npv'), { attributes: true, attributeFilter: ['class'] }); }
-
-  // ---------- 7 Play i pauza: trokut se razdvoji u dvije crte ----------
-  // Dva četverokuta kojima opruga pomiče točke; novi dodir usred pokreta samo promijeni smjer.
-  for (const b of [$('#play'), $('#npvPlay')]) { const PL = [8.6, 6.4, 13, 9.2, 13, 14.8, 8.6, 17.6, 13, 9.2, 17.4, 12, 17.4, 12, 13, 14.8], PA = [8, 5.5, 10, 5.5, 10, 18.5, 8, 18.5, 14, 5.5, 16, 5.5, 16, 18.5, 14, 18.5]; let x = 0, stop = null, svg;
-    const draw = v => { x = v; const q = PL.map((p, i) => lerp(p, PA[i], v).toFixed(2)); svg.firstChild.setAttribute('d', `M${q.slice(0, 8).join(' ')}zM${q.slice(8).join(' ')}z`); };
-    const to = v => { stop?.(); stop = null; if (!b.offsetParent || busyBody()) return draw(v); stop = spring(x, 0, v, draw, () => stop = null, 420, 26); b.animate([{ scale: 1 }, { scale: .88, offset: .3 }, { scale: 1 }], { duration: 420, easing: POP }); };
-    const is = h => h === IC.pause || h.includes('M7 5h3.5') ? 1 : 0, first = is(b.innerHTML);
-    onSet(b, 'innerHTML', (o, n) => { if (svg.parentNode) to(is(n)); }); svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.innerHTML = '<path stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'; b.replaceChildren(svg); draw(first); }
 
   // ---------- 8 Odometer: znamenke se zavrte na novi broj ----------
   function roll(e, a, ms = 1000) {
