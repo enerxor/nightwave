@@ -1,0 +1,5 @@
+# Cloudflare Pages: probne adrese projekta ne idu u tražilicu.
+https://:projekt.pages.dev/*
+  X-Robots-Tag: noindex
+https://:objava.:projekt.pages.dev/*
+  X-Robots-Tag: noindex
