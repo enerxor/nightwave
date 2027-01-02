@@ -1,5 +1,5 @@
 // Ljuska appa se otvara i bez mreže; glazba, API i slike uvijek idu na mrežu.
-const C = 'nightwave-0.28.5-anim', SHELL = ['./', 'app.js', 'pwa.js', 'style.css', 'anim.js', 'anim.css', 'manifest.json', 'icon-192.png', 'icon-512.png'];
+const C = 'nightwave-0.28.6-anim', SHELL = ['./', 'app.js', 'pwa.js', 'style.css', 'anim.js', 'anim.css', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => skipWaiting())));
 addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('nightwave-') && x !== C).map(x => caches.delete(x)))).then(() => clients.claim())));
 addEventListener('fetch', e => {

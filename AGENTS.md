@@ -3,22 +3,23 @@
 Nightwave je Spotify i SoundCloud player u pregledniku: https://nightwave.cekistudio.com. Čisti HTML, CSS i JavaScript, bez frameworka i builda.
 Vlasniku odgovaraj na hrvatskom, kratko i jednostavno. Komentari u kodu su na hrvatskom.
 
-Repozitorij je javan, a GitHub Pages poslužuje svaku datoteku iz njega, i ovu. Nikad ne spremaj ključeve, tokene, lozinke ni privatne adrese. Spotify Client ID u `app.js` nije tajna.
+Cloudflare Pages objavljuje svaku datoteku iz repozitorija (osim `functions/` i `_headers`), i ovu, čak i kad je repozitorij privatan. Vlasnikovo ime ne smije biti ni u jednoj datoteci ni commitu; commiti idu kao `enerxor <noreply@anthropic.com>`. Nikad ne spremaj ključeve, tokene, lozinke ni privatne adrese. Spotify Client ID u `app.js` nije tajna.
 
 ## Prvo ovo: odakle dolazi kod
 
 `app.js`, `style.css` i `index.html` zajednički su s Windows (exe) i Android (APK) verzijom, čiji je izvor na vlasnikovu računalu. Nove verzije se odande kopiraju ovamo. Promjena napravljena samo ovdje nestat će pri idućem kopiranju, pa prije rada pitaj vlasnika treba li je unijeti i u izvor na računalu.
 
 Pri kopiranju nove verzije s računala sačuvaj:
-- redak s `DK = 'https://nightwave-dk.netlify.app'` pri vrhu `app.js`
-- `CNAME`, `.nojekyll`, `dk-proxy/` i ovu datoteku
+- redak s `DK = ''` pri vrhu `app.js`
+- `404.html`, `_headers`, `functions/` i ovu datoteku
+- komentare bez vlasnikova imena: izvor na računalu ga još ima, a `app.js` je javan, pa ga pri kopiranju zamijeni s „vlasnik“
 - `anim.js`, `anim.css` i njihova dva retka u `index.html`, dok ih nema u izvoru na računalu
 - stranicu bez Netlifyjeve skripte za oznaku „Powered by Netlify“
 
 ## Objava
 
-- Push na `main` odmah objavljuje uživo (GitHub Pages, minuta do dvije). Pushaj samo kad vlasnik to kaže. Prije rada napravi `git pull`.
-- Ne diraj `CNAME`. Ne seli hosting na Netlify: vlasnik ne želi njihovu oznaku ni na jednoj javnoj stranici.
+- Push na `main` odmah objavljuje uživo (Cloudflare Pages, projekt `nightwave`, bez build naredbe; minuta do dvije). Pushaj samo kad vlasnik to kaže. Prije rada napravi `git pull`.
+- Ne seli hosting na Netlify: vlasnik ne želi njihovu oznaku ni na jednoj javnoj stranici.
 - Service worker drži staru verziju dok se ne promijeni ime spremnika. Zato uz svaku promjenu aplikacije:
   - promijeni `C` na vrhu `sw.js`
   - podigni broj verzije u `index.html` (svi `?v=`) i `pwa.js` (`/ping` i `version`)
@@ -34,7 +35,8 @@ Pri kopiranju nove verzije s računala sačuvaj:
 | `anim.js`, `anim.css` | sedam animacija; učitavaju se nakon `app.js` i samo ga dopunjuju, pa ih treba prenijeti i u izvor na računalu |
 | `pwa.js` | učitava se prije `app.js`; u pregledniku zamjenjuje ono što inače radi exe ili Android aplikacija |
 | `sw.js` | otvaranje bez mreže i dohvat naslovnica s CORS-om |
-| `dk-proxy/` | mala Netlify funkcija za DistroKids |
+| `functions/api/` | Cloudflare Pages funkcija za DistroKids |
+| `dk-proxy/` | stara Netlify inačica iste funkcije, više se ne koristi |
 
 - Ono što vrijedi samo za preglednik stavljaj u `pwa.js`, da zajedničke datoteke ostanu iste.
 - `app.js` je velik. Traži po naslovima odjeljaka i mijenjaj samo što treba, bez preslagivanja.
@@ -50,9 +52,8 @@ Pri kopiranju nove verzije s računala sačuvaj:
 
 ## DistroKids
 
-- `distro.kids` ne dopušta pozive iz preglednika, pa idu kroz Netlify projekt `nightwave-dk`. To je samo funkcija bez javne stranice. Ne briši je i ne miči.
-- Funkcija prima pozive samo s `https://nightwave.cekistudio.com`, pa DistroKids na localhostu ne radi.
-- Push ovdje ne objavljuje `dk-proxy/`. Promjena te funkcije traži zasebnu objavu na Netlifyju.
+- `distro.kids` ne dopušta pozive iz preglednika, pa idu kroz `functions/api/[[path]].js` na istoj domeni, koja se objavljuje zajedno sa stranicom. Stari Netlify projekt `nightwave-dk` ne briši bez vlasnika.
+- Funkcija propušta samo popis adresa u `PATHS`. Na localhostu je nema, pa DistroKids ondje radi samo kroz `server.py`.
 - Ključ upisuje svaki korisnik u Postavke i ostaje u njegovu pregledniku. Nikad ga ne ugrađuj u kod, proxy ili repozitorij i ne ispisuj ga. Isto vrijedi za AI ključ.
 - Računi imaju dnevno ograničenje upita. Zato aplikacija pita samo kad se otvori Info. Ne dodaji automatske provjere.
 
